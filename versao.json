@@ -1,6 +1,6 @@
 {
-  "versao": "1.3.1",
-  "notas": "Teleprompter: o texto só muda na tela quando você clica em Publicar (ou Ctrl + Enter).",
-  "arquivo": "Instalar-Projecao-Universal-1.3.1.exe",
-  "sha256": "9574cceec78a7b47b1d1dac7bfe9137f8789badbd64544be96cebcc3f0d8d46c"
+  "versao": "1.4.0",
+  "notas": "Letras: nome da música na tela, refrão destacado e transições.",
+  "arquivo": "Instalar-Projecao-Universal-1.4.0.exe",
+  "sha256": "41f4302bbf5b8f9f05c5a486fa1388c993fc1189ca53918ec8ddbd828ab3c8d5"
 }
