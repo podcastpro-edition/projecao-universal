@@ -1,6 +1,6 @@
 {
-  "versao": "1.0.0",
-  "notas": "Primeira versão",
-  "arquivo": "Instalar-Projecao-Universal-1.0.0.exe",
-  "sha256": "2871a78d4fd7a2d847c9df10d8af5bfc5abc8a3a1e09c76706583d73dcad580f"
+  "versao": "1.1.0",
+  "notas": "Botões para comandar o vMix, telão no vMix sem monitor, telas que se soltam, versículo dividido, busca por trecho, temas do Holyrics e correção da imagem de fundo",
+  "arquivo": "Instalar-Projecao-Universal-1.1.0.exe",
+  "sha256": "537378d06009f9809b4e8ee0880d1b32a15bd2df1f81fa8044c88e1228e430e7"
 }
