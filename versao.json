@@ -1,6 +1,6 @@
 {
-  "versao": "1.5.0",
-  "notas": "Letras no mesmo tamanho em toda a música, nome e referência com fonte, cor e posição, mais formatação e fontes novas.",
-  "arquivo": "Instalar-Projecao-Universal-1.5.0.exe",
-  "sha256": "5a7148c4a7668a20bbe6ce57f389be02cca2e33ccc39b8110d73e327438cbfd3"
+  "versao": "1.5.1",
+  "notas": "A janela se rearruma quando fica estreita, com letras e botões maiores.",
+  "arquivo": "Instalar-Projecao-Universal-1.5.1.exe",
+  "sha256": "50c3894e8f5acdfe69e2036457930678bebc291ebe2369516eb9b63dc6db06b1"
 }
