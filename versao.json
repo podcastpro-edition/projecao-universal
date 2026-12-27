@@ -1,6 +1,6 @@
 {
-  "versao": "1.3.0",
-  "notas": "Transições do texto na Bíblia, com o fundo parado, e escolha da tecla que coloca no ar.",
-  "arquivo": "Instalar-Projecao-Universal-1.3.0.exe",
-  "sha256": "27d6a9e83b85016784a6995310a733d00b9f41bcaf1350ab56f47892e41e4427"
+  "versao": "1.3.1",
+  "notas": "Teleprompter: o texto só muda na tela quando você clica em Publicar (ou Ctrl + Enter).",
+  "arquivo": "Instalar-Projecao-Universal-1.3.1.exe",
+  "sha256": "9574cceec78a7b47b1d1dac7bfe9137f8789badbd64544be96cebcc3f0d8d46c"
 }
