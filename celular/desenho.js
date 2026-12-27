@@ -5,8 +5,11 @@ const regua = document.createElement('canvas').getContext('2d');
 // "Deus *amou o mundo*": o trecho entre asteriscos sai na cor de destaque
 function marcas(s) { let t = '', m = [], u = 0; for (const x of s.matchAll(/\*([^*]+)\*/g)) { const a = s.slice(u, x.index); t += a + x[1]; for (let i = 0; i < a.length; i++) m.push(0); for (let i = 0; i < x[1].length; i++) m.push(1); u = x.index + x[0].length; } t += s.slice(u); while (m.length < t.length) m.push(0); return { t, m }; }
 const letraDe = (i, tam) => `${i.ita ? 'italic ' : ''}${i.neg ? 700 : 400} ${tam}px "${String(i.fonte).replace(/["\\]/g, '')}", "Helvetica Neue", "Segoe UI", sans-serif`;
+// espaço entre letras feito à mão: nem todo iPhone tem isso pronto no desenho
+const espaco = (i, tam) => (i.letras || 0) / 100 * tam;
+const largura = (g, s, e) => g.measureText(s).width + (e ? Math.max(0, Array.from(s).length - 1) * e : 0);
 function quebra(i, tam) {
-  const { t, m } = marcas(i.caixa === 'A' ? i.txt.toUpperCase() : i.txt), ls = []; regua.font = letraDe(i, tam); const larg = s => regua.measureText(s).width;
+  const { t, m } = marcas(i.caixa === 'A' ? i.txt.toUpperCase() : i.txt), ls = []; regua.font = letraDe(i, tam); const larg = s => largura(regua, s, espaco(i, tam));
   let ini = 0;
   for (const par of t.split('\n')) {
     let a = ini, fim = ini + par.length;
@@ -37,16 +40,20 @@ function texto(g, i, z) {
     if (i.contorno) { g.lineWidth = i.contorno * 2; g.strokeStyle = '#000'; g.strokeText(s, x, y); g.shadowColor = 'transparent'; }
     g.fillStyle = corT; g.fillText(s, x, y); g.shadowColor = 'transparent';
   };
+  const e = espaco(i, c.tam);
   for (const l of c.ls) {
-    g.font = letraDe(i, c.tam); const x0 = i.x + (i.w - g.measureText(l.s).width) * al, meio = y + c.tam * c.ent / 2;
-    for (let a = 0; a < l.s.length;) { let b = a; while (b < l.s.length && l.m[b] === l.m[a]) b++; risca(l.s.slice(a, b), x0 + g.measureText(l.s.slice(0, a)).width, meio, cor(l.m[a] ? i.dest : i.cor)); a = b; }
+    g.font = letraDe(i, c.tam); const x0 = i.x + (i.w - largura(g, l.s, e)) * al, meio = y + c.tam * c.ent / 2;
+    for (let a = 0; a < l.s.length;) { let b = a; while (b < l.s.length && l.m[b] === l.m[a]) b++; const tinta = cor(l.m[a] ? i.dest : i.cor);
+      if (!e) risca(l.s.slice(a, b), x0 + g.measureText(l.s.slice(0, a)).width, meio, tinta);
+      else for (let k = a; k < b;) { const ch = String.fromCodePoint(l.s.codePointAt(k)); if (ch !== ' ') risca(ch, x0 + g.measureText(l.s.slice(0, k)).width + Array.from(l.s.slice(0, k)).length * e, meio, tinta); k += ch.length; }
+      a = b; }
     y += c.tam * c.ent;
   }
   if (i.ref) { g.font = letraDe({ ...i, neg: 0 }, c.r); g.globalAlpha *= .9; risca(i.ref, i.x + (i.w - g.measureText(i.ref).width) * al, y + c.r * 1.2, cor(i.cor)); }
 }
 function cobre(g, m, W) { const z = Math.max(W / m.naturalWidth, ALTU / m.naturalHeight), w = m.naturalWidth * z, h = m.naturalHeight * z; g.drawImage(m, (W - w) / 2, (ALTU - h) / 2, w, h); }
 // W maior que 1920 só estica o fundo (iPhone deitado é mais comprido que a TV)
-function desenha(cv, tela, im, { px = cv.clientWidth * Math.min(3, devicePixelRatio || 1), W = LARG, semFundo } = {}) {
+function desenha(cv, tela, im, { px = cv.clientWidth * Math.min(3, devicePixelRatio || 1), W = LARG, semFundo, oculta } = {}) {
   const z = Math.max(1, Math.round(px)) / W; cv.width = Math.round(W * z); cv.height = Math.round(ALTU * z); const g = cv.getContext('2d'); g.scale(z, z); g.imageSmoothingQuality = 'high';
   if (!semFundo) {
     const f = tela.fundo; g.fillStyle = cor(f.c1);
@@ -56,5 +63,5 @@ function desenha(cv, tela, im, { px = cv.clientWidth * Math.min(3, devicePixelRa
     if (f.escuro) { g.fillStyle = `rgba(0,0,0,${f.escuro / 100})`; g.fillRect(0, 0, W, ALTU); }
   }
   g.translate((W - LARG) / 2, 0);
-  for (const i of tela.itens) { g.save(); g.globalAlpha = (i.opa ?? 100) / 100; if (i.t === 'txt') texto(g, i, z); else if (im.get(i.img)) g.drawImage(im.get(i.img), i.x, i.y, i.w, i.h); g.restore(); }
+  for (const i of tela.itens) { if (i === oculta) continue; g.save(); g.globalAlpha = (i.opa ?? 100) / 100; if (i.t === 'txt') texto(g, i, z); else if (im.get(i.img)) g.drawImage(im.get(i.img), i.x, i.y, i.w, i.h); g.restore(); }
 }

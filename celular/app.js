@@ -3,7 +3,7 @@
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7).padEnd(5, '0');
 const copia = x => JSON.parse(JSON.stringify(x));
 const S = { v: 'lista', ap: null, i: 0, busca: '' };
-let APS = [], CONF = { modelos: [], logo: '', bib: '', bibs: [], tema: 'azul', div: '1' };
+let APS = [], CONF = { modelos: [], temas: [], fundos: [], fontes: [], logo: '', bib: '', bibs: [], tema: 'azul', div: '1' };
 const tela = () => S.ap && S.ap.telas[S.i];
 
 // ---------- avisos e caixas ----------
@@ -16,7 +16,7 @@ const fecha = () => $('dlg').close();
 function pede(titulo, valor, ok = 'Salvar') { return new Promise(r => { const d = janela(`<form method="dialog"><h2>${esc(titulo)}</h2><input type="text" id="pd" maxlength="80" aria-label="${esc(titulo)}" value="${esc(valor)}"><div class="lin"><button type="button" onclick="fecha()">Cancelar</button><button class="pro" value="ok">${ok}</button></div></form>`); d.returnValue = ''; $('pd').select(); d.onclose = () => r(d.returnValue === 'ok' ? $('pd').value.trim() : ''); }); }
 function confirma(titulo, texto, ok) { return new Promise(r => { const d = janela(`<form method="dialog"><h2>${esc(titulo)}</h2><p>${esc(texto)}</p><div class="lin"><button value="">Cancelar</button><button class="pro" value="ok">${ok}</button></div></form>`); d.returnValue = ''; d.onclose = () => r(d.returnValue === 'ok'); }); }
 function menu(titulo, ops) { const d = janela(`<h2>${esc(titulo)}</h2><div class="menu">${ops.map((o, n) => `<button data-n="${n}" class="${o[2] || ''}">${o[0]}</button>`).join('')}<button onclick="fecha()">Cancelar</button></div>`); d.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { fecha(); ops[b.dataset.n][1](); }); }
-function escolheArq(aceita) { return new Promise(r => { const i = document.createElement('input'); i.type = 'file'; i.accept = aceita; i.style.display = 'none'; document.body.append(i); i.onchange = () => { r(i.files[0] || null); i.remove(); }; i.oncancel = () => { r(null); i.remove(); }; i.click(); }); }
+function escolheArq(aceita, varios) { return new Promise(r => { const i = document.createElement('input'); i.type = 'file'; i.accept = aceita; i.multiple = !!varios; i.style.display = 'none'; document.body.append(i); i.onchange = () => { r(varios ? [...i.files] : i.files[0] || null); i.remove(); }; i.oncancel = () => { r(varios ? [] : null); i.remove(); }; i.click(); }); }
 
 // ---------- gravação no aparelho ----------
 let bd; const pedido = q => new Promise((r, x) => { q.onsuccess = () => r(q.result); q.onerror = () => x(q.error); });
@@ -25,8 +25,9 @@ const le = (o, k) => pedido(bd.transaction(o).objectStore(o).get(k)), chaves = o
 const grava = (o, k, v) => new Promise((r, x) => { const t = bd.transaction(o, 'readwrite'); t.objectStore(o).put(v, k); t.oncomplete = r; t.onerror = t.onabort = () => x(t.error || Error('Não consegui gravar')); });
 const some = (o, k) => pedido(bd.transaction(o, 'readwrite').objectStore(o).delete(k));
 let tG; const sujas = new Set();
-function salva(a = S.ap) { a.mudou = Date.now(); sujas.add(a); clearTimeout(tG); tG = setTimeout(descarrega, 350); }
-async function descarrega() { clearTimeout(tG); for (const a of [...sujas]) { sujas.delete(a); try { await grava('ap', a.id, copia(a)); } catch (e) { sujas.add(a); avisa('Não consegui gravar: ' + (e.message || e.name), 1); } } }
+let confSuja = false;
+function salva(a = S.ap) { if (a.tema) { const t = CONF.temas.find(x => x.id === a.tema); if (t) t.tela = copia(a.telas[0]); confSuja = true; clearTimeout(tG); tG = setTimeout(descarrega, 350); return; } a.mudou = Date.now(); sujas.add(a); clearTimeout(tG); tG = setTimeout(descarrega, 350); }
+async function descarrega() { clearTimeout(tG); if (confSuja) { confSuja = false; await salvaConf(); } for (const a of [...sujas]) { sujas.delete(a); try { await grava('ap', a.id, copia(a)); } catch (e) { sujas.add(a); avisa('Não consegui gravar: ' + (e.message || e.name), 1); } } }
 const salvaConf = () => grava('conf', 'conf', copia(CONF)).catch(e => avisa('Não consegui gravar: ' + (e.message || e.name), 1));
 addEventListener('visibilitychange', () => { if (document.hidden) descarrega(); }); addEventListener('pagehide', descarrega);
 
@@ -58,8 +59,10 @@ const PRONTOS = [['Em branco', { fundo: F('#0a1a38', '#2c5fa8'), itens: [] }],
 ['Frase', { fundo: F('#1c0510', '#7a1a45'), itens: [T('Escreva a frase\n*com destaque*', 160, 340, 1600, 150, { ali: 'center' })] }],
 ['Data e hora', { fundo: F('#2a1030', '#c2571a'), itens: [T('Nome do evento', 140, 250, 1640, 170), T('Quinta-feira, 20h', 140, 700, 1640, 90, { neg: 0 })] }]];
 const comId = t => ({ ...copia(t), id: novoId() });
-const temaDe = id => { const m = CONF.modelos.find(x => x.id === id); if (m) { const i = m.tela.itens.find(x => x.t === 'txt'); return { id, fundo: m.tela.fundo, est: i ? { fonte: i.fonte, cor: i.cor, dest: i.dest, neg: i.neg, ita: i.ita, sombra: i.sombra, contorno: i.contorno, caixa: i.caixa } : TEMAS[0].est }; } return TEMAS.find(x => x.id === id) || TEMAS[0]; };
-const telaVerso = (txt, ref, tema) => ({ fundo: copia(tema.fundo), itens: [T(txt, 135, 80, 1650, 84, { ali: 'center', linhas: 135, ...tema.est, ref, auto: 1, h: 920 })] });
+const temaDe = id => { const p = CONF.temas.find(x => x.id === id); if (p) return { id, nome: p.nome, tela: p.tela }; const u = CONF.fundos.find(x => x.id === id); if (u) return { id, fundo: u.fundo, est: TEMAS[0].est }; const m = CONF.modelos.find(x => x.id === id); if (m) { const i = m.tela.itens.find(x => x.t === 'txt'); return { id, fundo: m.tela.fundo, est: i ? { fonte: i.fonte, cor: i.cor, dest: i.dest, neg: i.neg, ita: i.ita, sombra: i.sombra, contorno: i.contorno, caixa: i.caixa, letras: i.letras || 0 } : TEMAS[0].est }; } return TEMAS.find(x => x.id === id) || TEMAS[0]; };
+// tema criado por ele é uma tela inteira: só o texto e a referência mudam, o resto (logo, posição, fonte) fica
+const telaVerso = (txt, ref, tema) => { if (tema.tela) { const t = copia(tema.tela), i = t.itens.find(x => x.verso); if (i) Object.assign(i, { txt, ref }); else t.itens.push({ ...telaVerso(txt, ref, TEMAS[0]).itens[0] }); return t; } return versoSimples(txt, ref, tema); };
+const versoSimples = (txt, ref, tema) => ({ fundo: copia(tema.fundo), itens: [T(txt, 135, 80, 1650, 84, { ali: 'center', linhas: 135, ...tema.est, ref, auto: 1, verso: 1, h: 920 })] });
 
 // ---------- desenho das páginas ----------
 const mini = (i, x = '') => `<canvas class="tl" data-t="${i}" ${x}></canvas>`;
@@ -93,9 +96,9 @@ async function renomeia(a = S.ap) { const n = await pede('Nome da apresentação
 function pgSeq() {
   const a = S.ap, n = a.telas.length; S.i = Math.max(0, Math.min(S.i, n - 1));
   poe(`<div class="cab"><button class="volta" aria-label="Voltar" onclick="vai('lista')">‹</button><button class="meio" style="color:#e7e9f0" onclick="renomeia()">${esc(a.nome)}</button><button ${n ? '' : 'disabled'} onclick="exporta()">Exportar</button></div>
-  <div class="corpo">${n ? `${mini(S.i, 'id="gr" onclick="vai(\'arte\')"')}<div class="lin"><button onclick="vai('arte')">Editar</button><button onclick="dupTela()">Duplicar</button><button onclick="apagaTela()">Apagar</button></div><div class="rot"><span>${n === 1 ? '1 tela' : n + ' telas'}</span><span>segure e arraste para mudar a ordem</span></div>
-  <div class="tres" id="gd">${a.telas.map((t, i) => `<button class="cel ${i === S.i ? 'on' : ''}" data-id="${t.id}" aria-label="Tela ${i + 1}">${mini(i)}<span>${i + 1}</span></button>`).join('')}</div>` : '<div class="vazio">Coloque um versículo ou uma arte para começar.</div>'}</div>
-  <div class="pe"><button onclick="abreVerso()">+ Versículo</button><button onclick="novaArte()">+ Arte</button><button class="pro" ${n ? '' : 'disabled'} onclick="exibe()">▶&#xFE0E; Exibir</button></div>`);
+  <div class="corpo">${n ? `${mini(S.i, 'id="gr" onclick="vai(\'arte\')"')}<div class="lin"><button onclick="vai('arte')">Editar</button><button onclick="escolheFundo()">Fundo</button><button onclick="dupTela()">Duplicar</button><button onclick="apagaTela()">Apagar</button></div><div class="rot"><span>${n === 1 ? '1 tela' : n + ' telas'}</span><span>segure e arraste para mudar a ordem</span></div>
+  <div class="tres" id="gd">${a.telas.map((t, i) => `<button class="cel ${i === S.i ? 'on' : ''}" data-id="${t.id}" aria-label="Tela ${i + 1}">${mini(i)}<span>${i + 1}</span></button>`).join('')}</div>` : '<div class="vazio">Coloque um versículo, uma arte ou uma imagem para começar.</div>'}</div>
+  <div class="pe duplo"><button onclick="abreVerso()">+ Versículo</button><button onclick="novaArte()">+ Arte</button><button onclick="novaImagem()">+ Imagem</button><button class="pro" ${n ? '' : 'disabled'} onclick="exibe()">▶&#xFE0E; Exibir</button></div>`);
   pintaTodas(a.telas); if (n) ordena($('gd'));
 }
 function seleciona(i) { S.i = i; $('gd').querySelectorAll('.cel').forEach((c, n) => c.classList.toggle('on', n === i)); $('gr').dataset.t = i; pinta($('gr'), tela()); }
@@ -121,7 +124,7 @@ async function carregaBib() {
 }
 const abreVerso = tenta(async () => { if (!BIB) await carregaBib(); V = { passo: 'livro', l: 42, c: 1, vs: [], txt: null, p: 0 }; vai('verso'); });
 const versos = () => (BIB.livros[V.l] && BIB.livros[V.l][V.c - 1]) || [];
-const textoV = () => { const o = [...V.vs].sort((a, b) => a - b), v = versos(); return o.map(n => (o.length > 1 ? n + ' ' : '') + (v[n - 1] || '')).join(' ').trim(); };
+const textoV = () => { const o = [...V.vs].sort((a, b) => a - b), v = versos(); return o.map(n => v[n - 1] || '').join(' ').trim(); };
 // mesma divisão do programa do PC: perto do meio, de preferência depois de uma pontuação; o destaque continua na outra tela
 function divide(s, div) {
   const { t, m } = marcas(s), N = t.length, n = div === 'a' ? Math.ceil(N / 190) : +div || 1, k = [0];
@@ -160,12 +163,24 @@ function colocaV() { const ts = telasV().map(comId); if (!ts.length) return; poe
 function editaV() { const d = janela(`<h2>${esc(nomeRef(V))}</h2>${campoTexto(V.txt ?? textoV(), 7)}<div class="lin"><button onclick="V.txt=null;fecha();previaV()">Texto original</button><button class="pro" id="okv">Pronto</button></div>`); d.style.setProperty('--c', '#4a90f0'); $('okv').onclick = () => { V.txt = $('ct').value.trim() || null; V.p = 0; fecha(); previaV(); }; d.addEventListener('close', () => d.style.removeProperty('--c'), { once: true }); }
 const campoTexto = (v, l) => `<textarea id="ct" rows="${l}" maxlength="3000" aria-label="Texto">${esc(v)}</textarea><div class="lin"><button onpointerdown="event.preventDefault()" onclick="destaca()">Destacar o trecho selecionado</button></div>`;
 function destaca() {
-  const c = $('ct'); let a = c.selectionStart, b = c.selectionEnd; const v = c.value; while (a < b && /\s/.test(v[a])) a++; while (b > a && /\s/.test(v[b - 1])) b--; if (a === b) return avisa('Selecione no texto o trecho que quer destacar');
+  const c = $('ed') || $('ct'); let a = c.selectionStart, b = c.selectionEnd; const v = c.value; while (a < b && /\s/.test(v[a])) a++; while (b > a && /\s/.test(v[b - 1])) b--; if (a === b) return avisa('Selecione no texto o trecho que quer destacar');
   if (v[a - 1] === '*' && v[b] === '*') { a--; b++; } const s = v.slice(a, b), n = s.includes('*') ? s.replace(/\*/g, '') : `*${s}*`; c.value = v.slice(0, a) + n + v.slice(b); c.dispatchEvent(new Event('input'));
 }
 function escolheTema() {
-  const ts = [...TEMAS, ...CONF.modelos.map(m => temaDe(m.id))]; janela(`<h2>Tema</h2><div class="duas">${ts.map((t, i) => `<button class="cel ${t.id === CONF.tema ? 'on' : ''}" onclick="CONF.tema='${t.id}';salvaConf();fecha();previaV()"><canvas class="tl" data-d="${i}"></canvas></button>`).join('')}</div><p class="rot">Seus modelos de arte também aparecem aqui.</p>`);
-  document.querySelectorAll('#dlg canvas').forEach(c => pinta(c, telaVerso('Porque Deus *amou*', 'João 3:16', ts[c.dataset.d])));
+  const n = CONF.temas.length, ts = [...[...CONF.temas, ...CONF.fundos, ...CONF.modelos].map(m => temaDe(m.id)), ...TEMAS];
+  const d = janela(`<h2>Tema</h2><div class="lin" style="margin:0 0 14px"><button class="pro" onclick="novoTema()">+ Novo tema</button></div><div class="duas">${ts.map((t, i) => `<div class="ap"><button class="cel ${t.id === CONF.tema ? 'on' : ''}" ${i < n ? '' : `aria-label="Tema ${t.id}"`} onclick="usaTema('${t.id}')"><canvas class="tl" data-d="${i}"></canvas>${i < n ? `<b>${esc(t.nome)}</b>` : ''}</button>${i < n ? `<button class="mais" style="bottom:-14px" aria-label="Opções de ${esc(t.nome)}" onclick="opcoesTema('${t.id}')">⋯</button>` : ''}</div>`).join('')}</div><p class="rot">Seus fundos e modelos de arte também aparecem aqui.</p>`);
+  d.style.setProperty('--c', '#4a90f0'); d.querySelectorAll('canvas').forEach(c => pinta(c, telaVerso('Porque Deus *amou*', 'João 3:16', ts[c.dataset.d])));
+}
+function usaTema(id) { CONF.tema = id; salvaConf(); fecha(); previaV(); }
+// começa do tema que está em uso, com o versículo da vez de exemplo
+async function novoTema() { const n = await pede('Nome do tema', '', 'Criar'); if (!n) return; const id = novoId(); CONF.temas.unshift({ id, nome: n, tela: telaVerso(...exemploV(), temaDe(CONF.tema)) }); CONF.tema = id; salvaConf(); editaTema(id); }
+const exemploV = () => [divide(V.txt ?? textoV(), CONF.div)[0] || 'Porque Deus *amou* o mundo', nomeRef(V)];
+let voltaTema = null;
+function editaTema(id) { const t = CONF.temas.find(x => x.id === id); voltaTema = { ap: S.ap, i: S.i }; S.ap = { tema: id, nome: t.nome, telas: [telaVerso(...exemploV(), temaDe(id))] }; S.i = 0; vai('arte'); }
+function opcoesTema(id) {
+  const t = CONF.temas.find(x => x.id === id), fica = () => { salvaConf(); previaV(); escolheTema(); };
+  menu(t.nome, [['Editar', () => { CONF.tema = id; salvaConf(); editaTema(id); }], ['Mudar o nome', async () => { const n = await pede('Nome do tema', t.nome); if (n) t.nome = n; fica(); }], ['Duplicar', () => { CONF.temas.splice(CONF.temas.indexOf(t) + 1, 0, { ...copia(t), id: novoId(), nome: t.nome + ' (cópia)' }); fica(); }],
+  ['Apagar', async () => { if (await confirma('Apagar tema', `"${t.nome}" sai da lista. As telas já criadas continuam.`, 'Apagar')) { CONF.temas = CONF.temas.filter(x => x !== t); if (CONF.tema === id) CONF.tema = 'azul'; } fica(); }, 'mal']]);
 }
 function escolheBib() {
   const usa = tenta(async n => { CONF.bib = n; BIB = null; await carregaBib(); salvaConf(); V.txt = null; if (V.passo === 'vers' && !versos().length) V.passo = 'livro'; pgVerso(); });
@@ -178,9 +193,12 @@ function escolheBib() {
 
 // ---------- início ----------
 addEventListener('load', tenta(async () => {
-  bd = await abreBD(); CONF = { ...CONF, ...(await le('conf', 'conf')) }; APS = await pedido(bd.transaction('ap').objectStore('ap').getAll()); mostra();
+  bd = await abreBD(); CONF = { ...CONF, ...(await le('conf', 'conf')) }; APS = await pedido(bd.transaction('ap').objectStore('ap').getAll());
+  for (const n of CONF.fontes) try { await ligaFonte(n, await le('conf', 'fonte:' + n)); } catch (e) { }
+  // o desenho mede as letras: espera as nossas, mas não prende o app se a internet estiver ruim na primeira vez
+  const letras = Promise.allSettled([...document.fonts].map(f => f.load())); let tarde = 0; await Promise.race([letras, new Promise(r => setTimeout(() => { tarde = 1; r(); }, 2500))]); letras.then(() => { if (tarde && S.v !== 'verso' && !E.ed && !$('dlg').open) mostra(); }); mostra();
   // fotos que nenhuma tela usa mais: some só com as de mais de um dia, para não pegar algo em uso
-  const usa = new Set([CONF.logo, ...APS.flatMap(a => a.telas.flatMap(idsDe)), ...CONF.modelos.flatMap(m => idsDe(m.tela))]);
+  const usa = new Set([CONF.logo, ...APS.flatMap(a => a.telas.flatMap(idsDe)), ...CONF.modelos.flatMap(m => idsDe(m.tela)), ...CONF.fundos.map(f => f.fundo.img), ...CONF.temas.flatMap(m => idsDe(m.tela))]);
   for (const k of await chaves('img')) if (!usa.has(k) && Date.now() - parseInt(k.slice(0, -5), 36) > 864e5) some('img', k);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });

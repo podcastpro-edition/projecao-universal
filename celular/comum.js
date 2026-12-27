@@ -172,7 +172,8 @@ function lerRef(s) {
 function nomeRef(r) {
   const g = [];
   for (const v of [...r.vs].sort((a, b) => a - b)) { const u = g[g.length - 1]; if (u && u[1] === v - 1) u[1] = v; else g.push([v, v]); }
-  return `${LIVROS[r.l].nome} ${r.c}:${g.map(x => x[0] === x[1] ? x[0] : x[0] + '-' + x[1]).join(',')}`;
+  const p = g.map(x => x[0] === x[1] ? x[0] : x[0] + '-' + x[1]), fim = p.pop(); // 1-3 | 1 e 5 | 1,5 e 7
+  return `${LIVROS[r.l].nome} ${r.c}:${p.length ? p.join(',') + ' e ' : ''}${fim}`;
 }
 // Aceita JSON (lista de livros), XML (Zefania, OpenSong, Beblia) e TXT ("João 3:16 texto"). Devolve livros[66][cap][vers]
 function lerBiblia(texto) {
