@@ -1,6 +1,6 @@
 {
-  "versao": "1.1.0",
-  "notas": "Botões para comandar o vMix, telão no vMix sem monitor, telas que se soltam, versículo dividido, busca por trecho, temas do Holyrics e correção da imagem de fundo",
-  "arquivo": "Instalar-Projecao-Universal-1.1.0.exe",
-  "sha256": "537378d06009f9809b4e8ee0880d1b32a15bd2df1f81fa8044c88e1228e430e7"
+  "versao": "1.2.0",
+  "notas": "Aba Celular: envia e recebe telas do app do iPhone (frases, letras, versículos e a Bíblia). Arrastar troca de lugar os itens da tela inicial e da lateral. Vários versículos sem números no texto.",
+  "arquivo": "Instalar-Projecao-Universal-1.2.0.exe",
+  "sha256": "bbe8e1858cd2b05b8bd6cb8043bf2f6b2a50e78178ef7f45e3e7e8dbf10e7fd1"
 }

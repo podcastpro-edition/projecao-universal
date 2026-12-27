@@ -3,7 +3,7 @@
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7).padEnd(5, '0');
 const copia = x => JSON.parse(JSON.stringify(x));
 const S = { v: 'lista', ap: null, i: 0, busca: '' };
-let APS = [], CONF = { modelos: [], temas: [], fundos: [], fontes: [], logo: '', bib: '', bibs: [], tema: 'azul', div: '1' };
+let APS = [], CONF = { pc: null, ajuste: null, modelos: [], temas: [], fundos: [], fontes: [], logo: '', bib: '', bibs: [], tema: 'azul', div: '1' };
 const tela = () => S.ap && S.ap.telas[S.i];
 
 // ---------- avisos e caixas ----------
@@ -26,7 +26,7 @@ const grava = (o, k, v) => new Promise((r, x) => { const t = bd.transaction(o, '
 const some = (o, k) => pedido(bd.transaction(o, 'readwrite').objectStore(o).delete(k));
 let tG; const sujas = new Set();
 let confSuja = false;
-function salva(a = S.ap) { if (a.tema) { const t = CONF.temas.find(x => x.id === a.tema); if (t) t.tela = copia(a.telas[0]); confSuja = true; clearTimeout(tG); tG = setTimeout(descarrega, 350); return; } a.mudou = Date.now(); sujas.add(a); clearTimeout(tG); tG = setTimeout(descarrega, 350); }
+function salva(a = S.ap) { if (a.vers) return; if (a.tema) { const t = CONF.temas.find(x => x.id === a.tema); if (t) t.tela = copia(a.telas[0]); confSuja = true; clearTimeout(tG); tG = setTimeout(descarrega, 350); return; } a.mudou = Date.now(); sujas.add(a); clearTimeout(tG); tG = setTimeout(descarrega, 350); }
 async function descarrega() { clearTimeout(tG); if (confSuja) { confSuja = false; await salvaConf(); } for (const a of [...sujas]) { sujas.delete(a); try { await grava('ap', a.id, copia(a)); } catch (e) { sujas.add(a); avisa('Não consegui gravar: ' + (e.message || e.name), 1); } } }
 const salvaConf = () => grava('conf', 'conf', copia(CONF)).catch(e => avisa('Não consegui gravar: ' + (e.message || e.name), 1));
 addEventListener('visibilitychange', () => { if (document.hidden) descarrega(); }); addEventListener('pagehide', descarrega);
@@ -73,17 +73,17 @@ const mini = (i, x = '') => `<canvas class="tl" data-t="${i}" ${x}></canvas>`;
 function pintaTodas(lista) { document.querySelectorAll('#app canvas[data-t]').forEach(c => lista[c.dataset.t] && pinta(c, lista[c.dataset.t])); }
 function poe(h, b) { const a = $('app'); a.className = b ? 'b' : ''; a.innerHTML = h; }
 function vai(v) { S.v = v; mostra(); }
-function mostra() { ({ lista: pgLista, seq: pgSeq, verso: pgVerso, arte: () => pgArte() })[S.v](); }
+function mostra() { ({ lista: pgLista, seq: pgSeq, verso: pgVerso, arte: () => pgArte(), liga: () => pgLiga() })[S.v](); }
 const instalado = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches, noIphone = () => /iPhone|iPad/.test(navigator.userAgent);
 
 function pgLista() {
-  poe(`<div class="cab"><h1>Apresentações</h1><button onclick="novaAp()">+ Nova</button></div><div class="corpo">${APS.length > 3 ? `<input type="search" id="bl" placeholder="Procurar" aria-label="Procurar apresentação" value="${esc(S.busca)}">` : ''}<div id="ls"></div>
+  poe(`<div class="cab"><h1>Apresentações</h1><button onclick="novaAp()">+ Nova</button></div><div class="corpo">${chegadas()}${APS.length > 3 ? `<input type="search" id="bl" placeholder="Procurar" aria-label="Procurar apresentação" value="${esc(S.busca)}">` : ''}<div id="ls"></div>${cartaoPC()}
   ${noIphone() && !instalado() ? '<div class="dica"><b>Para ficar em tela cheia:</b> no Safari, toque em Compartilhar e em <b>Adicionar à Tela de Início</b>. Depois abra sempre pelo ícone. O que você criar aqui no Safari não passa para o ícone.</div>' : ''}
   <div class="lin" style="margin-top:24px"><button onclick="fazCopia()">Cópia de segurança</button><button onclick="trazCopia()">Trazer cópia</button></div></div>`);
-  if ($('bl')) $('bl').oninput = e => { S.busca = e.target.value; cartoes(); }; cartoes();
+  if ($('bl')) $('bl').oninput = e => { S.busca = e.target.value; cartoes(); }; cartoes(); pintaChegadas();
 }
 function cartoes() {
-  const q = norma(APS.length > 3 ? S.busca : ''), l = APS.filter(a => norma(a.nome).includes(q)).sort((a, b) => b.mudou - a.mudou);
+  const q = norma(APS.length > 3 ? S.busca : ''), l = APS.filter(a => !a.novo && norma(a.nome).includes(q)).sort((a, b) => b.mudou - a.mudou);
   $('ls').innerHTML = l.length ? `<div class="duas">${l.map((a, n) => `<div class="ap"><button class="cel" onclick="abreAp('${a.id}')">${mini(n)}<b>${esc(a.nome)}</b><span>${a.telas.length === 1 ? '1 tela' : a.telas.length + ' telas'}</span></button><button class="mais" aria-label="Opções de ${esc(a.nome)}" onclick="opcoesAp('${a.id}')">⋯</button></div>`).join('')}</div>` : `<div class="vazio">${APS.length ? 'Nenhuma com esse nome.' : 'Toque em <b>+ Nova</b> para montar a primeira apresentação.'}</div>`;
   pintaTodas(l.map(a => a.telas[0]));
 }
@@ -91,7 +91,7 @@ async function novaAp() { const n = await pede('Nome da apresentação', '', 'Cr
 function abreAp(id) { S.ap = APS.find(a => a.id === id); S.i = 0; vai('seq'); }
 function opcoesAp(id) {
   const a = APS.find(x => x.id === id);
-  menu(a.nome, [['Exportar imagens', () => { S.ap = a; S.i = 0; exporta(); }], ['Mudar o nome', () => renomeia(a)], ['Duplicar', () => { const n = { ...copia(a), id: novoId(), nome: a.nome + ' (cópia)' }; n.telas.forEach(t => t.id = novoId()); APS.push(n); salva(n); pgLista(); }],
+  menu(a.nome, [...(PONTE ? [['Enviar para o computador', () => enviaPC(a, a.telas)]] : []), ['Exportar imagens', () => { S.ap = a; S.i = 0; exporta(); }], ['Mudar o nome', () => renomeia(a)], ['Duplicar', () => { const n = { ...copia(a), id: novoId(), nome: a.nome + ' (cópia)' }; n.telas.forEach(t => t.id = novoId()); APS.push(n); salva(n); pgLista(); }],
   ['Apagar', async () => { if (!await confirma('Apagar apresentação', `"${a.nome}" e suas telas serão apagadas deste iPhone. Não dá para desfazer.`, 'Apagar')) return; sujas.delete(a); await some('ap', a.id); APS = APS.filter(x => x !== a); pgLista(); }, 'mal']]);
 }
 async function renomeia(a = S.ap) { const n = await pede('Nome da apresentação', a.nome); if (n) { a.nome = n; salva(a); mostra(); } }
@@ -99,7 +99,7 @@ async function renomeia(a = S.ap) { const n = await pede('Nome da apresentação
 // ---------- sequência ----------
 function pgSeq() {
   const a = S.ap, n = a.telas.length; S.i = Math.max(0, Math.min(S.i, n - 1));
-  poe(`<div class="cab"><button class="volta" aria-label="Voltar" onclick="vai('lista')">‹</button><button class="meio" style="color:#e7e9f0" onclick="renomeia()">${esc(a.nome)}</button><button ${n ? '' : 'disabled'} onclick="exporta()">Exportar</button></div>
+  poe(`<div class="cab"><button class="volta" aria-label="Voltar" onclick="vai('lista')">‹</button><button class="meio" style="color:#e7e9f0" onclick="renomeia()">${esc(a.nome)}</button><button ${n ? '' : 'disabled'} onclick="menuEnvia()">${PONTE ? 'Enviar' : 'Exportar'}</button></div>
   <div class="corpo">${n ? `${mini(S.i, 'id="gr" onclick="vai(\'arte\')"')}<div class="lin"><button onclick="vai('arte')">Editar</button><button onclick="escolheFundo()">Fundo</button><button onclick="dupTela()">Duplicar</button><button onclick="apagaTela()">Apagar</button></div><div class="rot"><span>${n === 1 ? '1 tela' : n + ' telas'}</span><span>segure e arraste para mudar a ordem</span></div>
   <div class="tres" id="gd">${a.telas.map((t, i) => `<button class="cel ${i === S.i ? 'on' : ''}" data-id="${t.id}" aria-label="Tela ${i + 1}">${mini(i)}<span>${i + 1}</span></button>`).join('')}</div>` : '<div class="vazio">Coloque um versículo, uma arte ou uma imagem para começar.</div>'}</div>
   <div class="pe duplo"><button onclick="abreVerso()">+ Versículo</button><button onclick="novaArte()">+ Arte</button><button onclick="novaImagem()">+ Imagem</button><button class="pro" ${n ? '' : 'disabled'} onclick="exibe()">▶&#xFE0E; Exibir</button></div>`);
@@ -135,15 +135,15 @@ function divide(s, div) {
   for (let j = 1; j < n; j++) { let b = 0, nota = 1e9; for (let i = k[j - 1] + 1; i < N; i++) if (/\s/.test(t[i])) { const x = Math.abs(i - j * N / n) - (/[.;:!?]/.test(t[i - 1]) ? .65 : t[i - 1] === ',' ? .55 : 0) * N / n; if (x < nota) { nota = x; b = i; } } if (!b) break; k.push(b); }
   return k.map((a, i) => { let o = '', d = 0; for (let j = a; j < (k[i + 1] ?? N); j++) { if (!!m[j] !== !!d) { o += '*'; d = m[j]; } o += t[j]; } return (o + (d ? '*' : '')).trim(); }).filter(x => x && x !== '**');
 }
-const telasV = () => { const r = nomeRef(V), t = temaDe(CONF.tema); return divide(V.txt ?? textoV(), CONF.div).map(x => telaVerso(x, r, t)); };
+const telasV = () => { const r = V.ref ?? nomeRef(V), t = temaAgora(); return (V.partes || divide(V.txt ?? textoV(), CONF.div)).map(x => telaVerso(x, r, t)); };
 function voltaV() { if (V.passo === 'livro') return vai('seq'); V.passo = V.passo === 'vers' && LIVROS[V.l].caps > 1 ? 'cap' : 'livro'; pgVerso(); }
 function pgVerso() {
   const L = LIVROS[V.l], tit = V.passo === 'livro' ? 'Bíblia' : V.passo === 'cap' ? L.nome : `${L.nome} ${V.c}`;
   poe(`<div class="cab"><button class="volta" aria-label="Voltar" onclick="voltaV()">‹</button><h1 style="flex:1;font-size:21px">${tit}</h1><button onclick="escolheBib()">${esc(BIB.nome)} ▾</button></div>
-  <div class="corpo"><input type="search" id="bv" placeholder="João 3 16 ou um trecho" aria-label="Procurar versículo" enterkeyhint="search" autocorrect="off"><div class="res" id="rs"></div><div id="cv">${V.passo === 'livro' ? `<div class="gl">${LIVROS.map((l, i) => `<button aria-label="${l.nome}" style="background:${l.cor}" onclick="livroV(${i})">${l.ab}</button>`).join('')}</div>` : V.passo === 'cap' ? `<div class="gn">${Array.from({ length: L.caps }, (_, i) => `<button style="background:${L.cor}" onclick="capV(${i + 1})">${i + 1}</button>`).join('')}</div>` : `<canvas class="tl" id="pv" onclick="V.p++;previaV()"></canvas><div class="lin"><button onclick="escolheTema()">Tema</button><button onclick="editaV()">Editar</button><select id="dv" aria-label="Dividir em telas" style="flex:1.3;padding:10px 8px">${[['1', 'Em 1 tela'], ['a', 'Se for longo'], ['2', 'Em 2 telas'], ['3', 'Em 3 telas'], ['4', 'Em 4 telas'], ['5', 'Em 5 telas']].map(([v, n]) => `<option value="${v}" ${CONF.div === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div class="rot"><span id="qt"></span><span>segure para juntar vários</span></div><div class="gn" id="gv">${versos().map((_, i) => `<button data-v="${i + 1}">${i + 1}</button>`).join('')}</div>`}</div></div>
+  <div class="corpo"><input type="search" id="bv" placeholder="João 3 16 ou um trecho" aria-label="Procurar versículo" enterkeyhint="search" autocorrect="off"><div class="res" id="rs"></div><div id="cv">${V.passo === 'livro' ? `<div class="gl">${LIVROS.map((l, i) => `<button aria-label="${l.nome}" style="background:${l.cor}" onclick="livroV(${i})">${l.ab}</button>`).join('')}</div>` : V.passo === 'cap' ? `<div class="gn">${Array.from({ length: L.caps }, (_, i) => `<button style="background:${L.cor}" onclick="capV(${i + 1})">${i + 1}</button>`).join('')}</div>` : `<canvas class="tl" id="pv" onclick="V.p++;previaV()"></canvas><div class="lin"><button onclick="escolheTema()">Tema</button><button onclick="editaV()">Editar</button><select id="dv" aria-label="Dividir em telas" style="flex:1.3;padding:10px 8px">${[['1', 'Em 1 tela'], ['a', 'Se for longo'], ['2', 'Em 2 telas'], ['3', 'Em 3 telas'], ['4', 'Em 4 telas'], ['5', 'Em 5 telas']].map(([v, n]) => `<option value="${v}" ${CONF.div === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div class="lin" id="aj"></div><div class="rot"><span id="qt"></span><span>segure para juntar vários</span></div><div class="gn" id="gv">${versos().map((_, i) => `<button data-v="${i + 1}">${i + 1}</button>`).join('')}</div>`}</div></div>
   ${V.passo === 'vers' ? '<div class="pe"><button class="pro" id="cl" onclick="colocaV()">Colocar na apresentação</button></div>' : ''}`, 1);
   const bv = $('bv'); let tb; bv.oninput = () => { clearTimeout(tb); tb = setTimeout(buscaV, 160); }; bv.onkeydown = e => { if (e.key === 'Enter') { clearTimeout(tb); buscaV(); const b = $('rs').firstElementChild; if (b && b.onclick) b.click(); bv.blur(); } };
-  if (V.passo === 'vers') { $('dv').onchange = e => { CONF.div = e.target.value; V.p = 0; salvaConf(); previaV(); }; gradeV(); previaV(); const m = $('gv').querySelector('.on'); if (m) m.scrollIntoView({ block: 'nearest' }); }
+  if (V.passo === 'vers') { $('dv').onchange = e => { CONF.div = e.target.value; if (V.partes) { V.txt = V.partes.join(' '); V.partes = null; } V.p = 0; salvaConf(); previaV(); }; gradeV(); previaV(); const m = $('gv').querySelector('.on'); if (m) m.scrollIntoView({ block: 'nearest' }); }
 }
 function livroV(l) { V.l = l; if (LIVROS[l].caps === 1) return capV(1); V.passo = 'cap'; pgVerso(); }
 function capV(c) { if (!((BIB.livros[V.l] || [])[c - 1] || []).length) return avisa('Esta Bíblia não tem esse capítulo', 1); V.c = c; irV({ l: V.l, c, vs: [1] }); }
@@ -157,14 +157,22 @@ function buscaV() {
 function gradeV() {
   const g = $('gv'); let tm, segurou = 0;
   const marca = () => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', V.vs.includes(+b.dataset.v)));
-  const muda = vs => { V.vs = vs; V.txt = null; V.p = 0; marca(); previaV(); };
+  const muda = vs => { V.vs = vs; original(); marca(); previaV(); };
   g.onpointerdown = e => { const b = e.target.closest('button'); clearTimeout(tm); if (b) tm = setTimeout(() => { segurou = Date.now(); const v = +b.dataset.v, s = V.vs.includes(v) ? V.vs.filter(x => x !== v) : [...V.vs, v]; if (s.length) muda(s.sort((a, c) => a - c)); }, 400); };
   g.onpointerup = g.onpointercancel = g.onpointerleave = () => { clearTimeout(tm); if (segurou) segurou = Date.now(); }; g.oncontextmenu = e => e.preventDefault();
   g.onclick = e => { const b = e.target.closest('button'); if (b && Date.now() - segurou > 350) muda([+b.dataset.v]); segurou = 0; }; marca();
 }
-function previaV() { const ts = telasV(); if (!ts.length) return; V.p %= ts.length; pinta($('pv'), ts[V.p]); $('qt').textContent = ts.length > 1 ? `Tela ${V.p + 1} de ${ts.length}: toque para ver` : nomeRef(V); }
+function previaV() { const ts = telasV(); if (!ts.length) return; V.p %= ts.length; pinta($('pv'), ts[V.p]); $('qt').textContent = ts.length > 1 ? `Tela ${V.p + 1} de ${ts.length}: toque para ver` : nomeRef(V); $('aj').innerHTML = (CONF.ajuste ? '<button onclick="CONF.ajuste=null;salvaConf();previaV()">Voltar ao visual do tema</button>' : '') + (V.txt || V.partes || V.ref != null ? '<button onclick="original();previaV()">Texto original</button>' : ''); }
 function colocaV() { const ts = telasV().map(comId); if (!ts.length) return; poeTelas(ts); vai('seq'); avisa(ts.length > 1 ? ts.length + ' telas colocadas' : 'Tela colocada'); }
-function editaV() { const d = janela(`<h2>${esc(nomeRef(V))}</h2>${campoTexto(V.txt ?? textoV(), 7)}<div class="lin"><button onclick="V.txt=null;fecha();previaV()">Texto original</button><button class="pro" id="okv">Pronto</button></div>`); d.style.setProperty('--c', '#4a90f0'); $('okv').onclick = () => { V.txt = $('ct').value.trim() || null; V.p = 0; fecha(); previaV(); }; d.addEventListener('close', () => d.style.removeProperty('--c'), { once: true }); }
+// o editor completo, já no versículo: o texto mexido vale para este; o visual (letra, posição, referência, fundo) segue para os próximos
+function editaV() { const ts = telasV().map(comId); if (!ts.length) return; volta = { ap: S.ap, i: S.i }; S.ap = { vers: 1, nome: nomeRef(V), telas: ts }; S.i = Math.min(V.p, ts.length - 1); E.antes = ts.map(textoDe).join('\n\n'); vai('arte'); }
+const textoDe = t => (t.itens.find(i => i.verso) || { txt: '' }).txt.trim();
+// só o visual: sem o que muda de um versículo para outro
+const forma = t => JSON.stringify([t.fundo, t.itens.map(i => i.verso ? { ...i, txt: '', de: '' } : i.eRef ? { ...i, txt: '', w: 0, x: i.cola ? 0 : Math.round(i.x + i.w * lado(i)), y: i.cola ? 0 : i.y } : i)]);
+function segueVisual(t) { if (E.forma && t.itens.some(i => i.verso) && forma(t) !== E.forma) { CONF.ajuste = copia(t); salvaConf(); } }
+function voltaVers() { const ts = S.ap.telas, ps = ts.map(textoDe).filter(Boolean), r = tela().itens.find(i => i.eRef); if (ps.join('\n\n') !== E.antes) V.partes = ps.length ? ps : null; if (r) V.ref = r.txt === nomeRef(V) ? null : r.txt; V.p = S.i; }
+const temaAgora = () => CONF.ajuste ? { tela: CONF.ajuste } : temaDe(CONF.tema);
+const original = () => { V.txt = V.partes = V.ref = null; V.p = 0; };
 const campoTexto = (v, l) => `<textarea id="ct" rows="${l}" maxlength="3000" aria-label="Texto">${esc(v)}</textarea><div class="lin"><button onpointerdown="event.preventDefault()" onclick="destaca()">Destacar o trecho selecionado</button></div>`;
 function destaca() {
   const c = $('ed') || $('ct'); let a = c.selectionStart, b = c.selectionEnd; const v = c.value; while (a < b && /\s/.test(v[a])) a++; while (b > a && /\s/.test(v[b - 1])) b--; if (a === b) return avisa('Selecione no texto o trecho que quer destacar');
@@ -175,19 +183,19 @@ function escolheTema() {
   const d = janela(`<h2>Tema</h2><div class="lin" style="margin:0 0 14px"><button class="pro" onclick="novoTema()">+ Novo tema</button></div><div class="duas">${ts.map((t, i) => `<div class="ap"><button class="cel ${t.id === CONF.tema ? 'on' : ''}" ${i < n ? '' : `aria-label="Tema ${t.id}"`} onclick="usaTema('${t.id}')"><canvas class="tl" data-d="${i}"></canvas>${i < n ? `<b>${esc(t.nome)}</b>` : ''}</button>${i < n ? `<button class="mais" style="bottom:-14px" aria-label="Opções de ${esc(t.nome)}" onclick="opcoesTema('${t.id}')">⋯</button>` : ''}</div>`).join('')}</div><p class="rot">Seus fundos e modelos de arte também aparecem aqui.</p>`);
   d.style.setProperty('--c', '#4a90f0'); d.querySelectorAll('canvas').forEach(c => pinta(c, telaVerso('Porque Deus *amou*', 'João 3:16', ts[c.dataset.d])));
 }
-function usaTema(id) { CONF.tema = id; salvaConf(); fecha(); previaV(); }
+function usaTema(id) { CONF.tema = id; CONF.ajuste = null; salvaConf(); fecha(); previaV(); }
 // começa do tema que está em uso, com o versículo da vez de exemplo
-async function novoTema() { const n = await pede('Nome do tema', '', 'Criar'); if (!n) return; const id = novoId(); CONF.temas.unshift({ id, nome: n, tela: telaVerso(...exemploV(), temaDe(CONF.tema)) }); CONF.tema = id; salvaConf(); editaTema(id); }
-const exemploV = () => [divide(V.txt ?? textoV(), CONF.div)[0] || 'Porque Deus *amou* o mundo', nomeRef(V)];
-let voltaTema = null;
-function editaTema(id) { const t = CONF.temas.find(x => x.id === id); voltaTema = { ap: S.ap, i: S.i }; S.ap = { tema: id, nome: t.nome, telas: [telaVerso(...exemploV(), temaDe(id))] }; S.i = 0; vai('arte'); }
+async function novoTema() { const n = await pede('Nome do tema', '', 'Criar'); if (!n) return; const id = novoId(); CONF.temas.unshift({ id, nome: n, tela: telaVerso(...exemploV(), temaAgora()) }); CONF.tema = id; CONF.ajuste = null; salvaConf(); editaTema(id); }
+const exemploV = () => [(V.partes || divide(V.txt ?? textoV(), CONF.div))[0] || 'Porque Deus *amou* o mundo', nomeRef(V)];
+let volta = null;
+function editaTema(id) { const t = CONF.temas.find(x => x.id === id); volta = { ap: S.ap, i: S.i }; S.ap = { tema: id, nome: t.nome, telas: [telaVerso(...exemploV(), temaDe(id))] }; S.i = 0; vai('arte'); }
 function opcoesTema(id) {
   const t = CONF.temas.find(x => x.id === id), fica = () => { salvaConf(); previaV(); escolheTema(); };
-  menu(t.nome, [['Editar', () => { CONF.tema = id; salvaConf(); editaTema(id); }], ['Mudar o nome', async () => { const n = await pede('Nome do tema', t.nome); if (n) t.nome = n; fica(); }], ['Duplicar', () => { CONF.temas.splice(CONF.temas.indexOf(t) + 1, 0, { ...copia(t), id: novoId(), nome: t.nome + ' (cópia)' }); fica(); }],
+  menu(t.nome, [['Editar', () => { CONF.tema = id; CONF.ajuste = null; salvaConf(); editaTema(id); }], ['Mudar o nome', async () => { const n = await pede('Nome do tema', t.nome); if (n) t.nome = n; fica(); }], ['Duplicar', () => { CONF.temas.splice(CONF.temas.indexOf(t) + 1, 0, { ...copia(t), id: novoId(), nome: t.nome + ' (cópia)' }); fica(); }],
   ['Apagar', async () => { if (await confirma('Apagar tema', `"${t.nome}" sai da lista. As telas já criadas continuam.`, 'Apagar')) { CONF.temas = CONF.temas.filter(x => x !== t); if (CONF.tema === id) CONF.tema = 'azul'; } fica(); }, 'mal']]);
 }
 function escolheBib() {
-  const usa = tenta(async n => { CONF.bib = n; BIB = null; await carregaBib(); salvaConf(); V.txt = null; if (V.passo === 'vers' && !versos().length) V.passo = 'livro'; pgVerso(); });
+  const usa = tenta(async n => { CONF.bib = n; BIB = null; await carregaBib(); salvaConf(); original(); if (V.passo === 'vers' && !versos().length) V.passo = 'livro'; pgVerso(); });
   menu('Bíblia', [['Bíblia Livre', () => usa('')], ...CONF.bibs.map(n => [esc(n), () => usa(n)]), ['+ Trazer outra de um arquivo', tenta(async () => {
     const f = await escolheArq('.json,.xml,.txt,application/json,text/xml,text/plain'); if (!f) return; const b = lerBiblia((await f.text()).replace(/^\uFEFF/, '')), n = f.name.replace(/\.\w+$/, '').slice(0, 40);
     await grava('conf', 'bib:' + n, b.livros); if (!CONF.bibs.includes(n)) CONF.bibs.push(n); await usa(n); avisa(`${n}: ${b.versiculos.toLocaleString('pt-BR')} versículos`);
@@ -202,8 +210,9 @@ addEventListener('load', tenta(async () => {
   // o desenho mede as letras: espera as nossas, mas não prende o app se a internet estiver ruim na primeira vez
   const letras = Promise.allSettled([...document.fonts].map(f => f.load())); let tarde = 0; await Promise.race([letras, new Promise(r => setTimeout(() => { tarde = 1; r(); }, 2500))]); [...APS.flatMap(a => a.telas), ...CONF.modelos.map(m => m.tela), ...CONF.temas.map(m => m.tela)].forEach(separaRef); letras.then(() => { if (tarde && S.v !== 'verso' && !E.ed && !$('dlg').open) mostra(); }); mostra();
   // fotos que nenhuma tela usa mais: some só com as de mais de um dia, para não pegar algo em uso
-  const usa = new Set([CONF.logo, ...APS.flatMap(a => a.telas.flatMap(idsDe)), ...CONF.modelos.flatMap(m => idsDe(m.tela)), ...CONF.fundos.map(f => f.fundo.img), ...CONF.temas.flatMap(m => idsDe(m.tela))]);
+  const usa = new Set([CONF.logo, ...APS.flatMap(a => a.telas.flatMap(idsDe)), ...CONF.modelos.flatMap(m => idsDe(m.tela)), ...CONF.fundos.map(f => f.fundo.img), ...CONF.temas.flatMap(m => idsDe(m.tela)), ...(CONF.ajuste ? idsDe(CONF.ajuste) : [])]);
   for (const k of await chaves('img')) if (!usa.has(k) && Date.now() - parseInt(k.slice(0, -5), 36) > 864e5) some('img', k);
+  espia();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
 }));

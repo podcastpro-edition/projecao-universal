@@ -41,3 +41,5 @@ dialog{border:0;border-radius:20px;background:#1b1d27;color:inherit;width:min(92
 @media(orientation:landscape) and (max-height:500px){#app{max-width:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .lugares{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.lugares button{min-height:44px;font-size:20px;padding:0}.lugares .on{background:var(--c,#ff7a59);color:#170a05}
+#aj:empty{display:none}#aj button{font-size:14px;padding:0 8px}
+.pc{margin-top:22px;background:#1b1d27;border:1px solid #2e3342;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px}.pc>div{flex:1;min-width:0}.pc small,.chegou small{display:block;color:#9aa1b5;font-size:13px;margin-top:3px;line-height:1.35}.pc button{padding:0 16px}.pc .mais{background:none;font-size:22px;padding:0;min-width:44px}.chegou{--c:#4a90f0;background:#1b2742;border:1px solid #4a90f0;border-radius:16px;padding:12px;margin-bottom:16px}.cod{font:700 26px Menlo,Consolas,monospace;text-align:center;letter-spacing:2px;height:64px}.menu small{display:block;font-weight:400;font-size:13px;color:#9aa1b5;margin-top:2px}

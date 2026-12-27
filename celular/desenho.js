@@ -32,7 +32,7 @@ function mede(i) {
   if (i.t === 'img') return { x: i.x, y: i.y, w: i.w, h: i.h };
   let tam = i.tam, ls, h; const ent = (i.linhas || 125) / 100, [cima, baixo] = FOLGA.get(i) || [0, 0];
   for (; ; tam *= .94) { ls = quebra(i, tam); h = ls.length * tam * ent + cima + baixo; if (!i.auto || h <= i.h || tam < 18) break; }
-  return { x: i.x, y: i.y, w: i.w, h: i.auto ? i.h : h, tam, ls, ent, topo: (i.auto ? i.y + (i.h - h) / 2 : i.y) + cima };
+  return { x: i.x, y: i.y, w: i.w, h: i.auto ? i.h : h, tam, ls, ent, topo: (i.auto ? i.y + (i.h - h) * ({ top: 0, bottom: 1 }[i.alt] ?? .5) : i.y) + cima };
 }
 // ---------- referência da Bíblia: um texto à parte, colado no versículo até ele arrastar ----------
 const HERDA = ['fonte', 'cor', 'ali', 'ita', 'sombra', 'dif', 'contorno'], FOLGA = new WeakMap(); // FOLGA: espaço que o versículo reserva para ela

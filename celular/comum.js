@@ -58,7 +58,7 @@ function pintaTelao(caixa, c, W) {
   p.style.background = '#000';
   if (!c || !c.t || c.preta) { p.replaceChildren(); return; }
   const t = c.t, f = t.fundo, al = { left: 'flex-start', center: 'center', right: 'flex-end' };
-  const fundo = f.tipo === 'img' && /^https:\/\/dados\.example\/imagens\/[\w.]+$/.test(f.img) ? `center/cover url(${f.img.replace('https://dados.example', DADOS)})` : f.tipo === 'grad' ? `radial-gradient(circle at 50% 120%,${cor(f.c2)},${cor(f.c1)} 72%)` : cor(f.c1);
+  const fundo = f.tipo === 'img' && /^https:\/\/dados\.example\/imagens\/[\w.]+$/.test(f.img) ? `center/${f.cabe ? 'contain' : 'cover'} no-repeat url(${f.img.replace('https://dados.example', DADOS)})` : f.tipo === 'grad' ? `radial-gradient(circle at 50% 120%,${cor(f.c2)},${cor(f.c1)} 72%)` : cor(f.c1);
   let h = `<div style="position:absolute;inset:0;background:${fundo}"></div><div style="position:absolute;inset:0;background:#000;opacity:${(+f.escuro || 0) / 100}"></div>`;
   if (!c.vazio) {
     const ref = c.ref && t.refL !== 'n' ? `<div class="ref" style="font-size:${+t.refT}px">${esc(c.ref)}</div>` : '';
