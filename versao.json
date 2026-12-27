@@ -1,6 +1,6 @@
 {
-  "versao": "1.4.0",
-  "notas": "Letras: nome da música na tela, refrão destacado e transições.",
-  "arquivo": "Instalar-Projecao-Universal-1.4.0.exe",
-  "sha256": "41f4302bbf5b8f9f05c5a486fa1388c993fc1189ca53918ec8ddbd828ab3c8d5"
+  "versao": "1.5.0",
+  "notas": "Letras no mesmo tamanho em toda a música, nome e referência com fonte, cor e posição, mais formatação e fontes novas.",
+  "arquivo": "Instalar-Projecao-Universal-1.5.0.exe",
+  "sha256": "5a7148c4a7668a20bbe6ce57f389be02cca2e33ccc39b8110d73e327438cbfd3"
 }
