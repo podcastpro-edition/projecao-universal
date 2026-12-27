@@ -9,16 +9,17 @@ const letraDe = (i, tam) => `${i.ita ? 'italic ' : ''}${i.neg ? 700 : 400} ${tam
 const espaco = (i, tam) => (i.letras || 0) / 100 * tam;
 const largura = (g, s, e) => g.measureText(s).width + (e ? Math.max(0, Array.from(s).length - 1) * e : 0);
 function quebra(i, tam) {
-  const { t, m } = marcas(i.caixa === 'A' ? i.txt.toUpperCase() : i.txt), ls = []; regua.font = letraDe(i, tam); const larg = s => largura(regua, s, espaco(i, tam));
+  const { t, m } = marcas(i.caixa === 'A' ? i.txt.toUpperCase() : i.txt), ls = [], cabe = i.eRef ? 1e9 : i.w; // a referência não quebra: a caixa dela é que acompanha o texto
+  regua.font = letraDe(i, tam); const larg = s => largura(regua, s, espaco(i, tam));
   let ini = 0;
   for (const par of t.split('\n')) {
     let a = ini, fim = ini + par.length;
     do {
       let b = fim;
-      if (larg(t.slice(a, b)) > i.w) {
+      if (larg(t.slice(a, b)) > cabe) {
         b = a; const pal = /\s+|$/g; pal.lastIndex = 0; const resto = t.slice(a, fim); let x;
-        while ((x = pal.exec(resto))) { if (x.index && larg(resto.slice(0, x.index)) > i.w) break; b = a + x.index; if (x.index >= resto.length) break; if (!x[0]) pal.lastIndex++; }
-        if (b === a) { b = a + 1; while (b < fim && larg(t.slice(a, b + 1)) <= i.w) b++; } // palavra maior que a caixa
+        while ((x = pal.exec(resto))) { if (x.index && larg(resto.slice(0, x.index)) > cabe) break; b = a + x.index; if (x.index >= resto.length) break; if (!x[0]) pal.lastIndex++; }
+        if (b === a) { b = a + 1; while (b < fim && larg(t.slice(a, b + 1)) <= cabe) b++; } // palavra maior que a caixa
       }
       ls.push({ s: t.slice(a, b), m: m.slice(a, b) }); a = b; while (a < fim && t[a] === ' ') a++;
     } while (a < fim);
@@ -29,14 +30,38 @@ function quebra(i, tam) {
 // Devolve as linhas e a caixa ocupada. Versículo (auto) diminui até caber na altura.
 function mede(i) {
   if (i.t === 'img') return { x: i.x, y: i.y, w: i.w, h: i.h };
-  let tam = i.tam, ls, h, r; const ent = (i.linhas || 125) / 100;
-  for (; ; tam *= .94) { ls = quebra(i, tam); r = i.ref ? Math.min(44, tam * .62) : 0; h = ls.length * tam * ent + r * 1.9; if (!i.auto || h <= i.h || tam < 18) break; }
-  return { x: i.x, y: i.y, w: i.w, h: i.auto ? i.h : h, tam, ls, r, ent, topo: i.auto ? i.y + (i.h - h) / 2 : i.y };
+  let tam = i.tam, ls, h; const ent = (i.linhas || 125) / 100, [cima, baixo] = FOLGA.get(i) || [0, 0];
+  for (; ; tam *= .94) { ls = quebra(i, tam); h = ls.length * tam * ent + cima + baixo; if (!i.auto || h <= i.h || tam < 18) break; }
+  return { x: i.x, y: i.y, w: i.w, h: i.auto ? i.h : h, tam, ls, ent, topo: (i.auto ? i.y + (i.h - h) / 2 : i.y) + cima };
 }
+// ---------- referência da Bíblia: um texto à parte, colado no versículo até ele arrastar ----------
+const HERDA = ['fonte', 'cor', 'ali', 'ita', 'sombra', 'dif', 'contorno'], FOLGA = new WeakMap(); // FOLGA: espaço que o versículo reserva para ela
+const lado = i => i.ali === 'left' ? 0 : i.ali === 'right' ? 1 : .5;
+function poeNoLugar(t) {
+  const r = t.itens.find(i => i.eRef), v = t.itens.find(i => i.verso); if (v) FOLGA.delete(v); if (!r) return t;
+  if (v) for (const k of HERDA) if (!(r.meu || {})[k]) r[k] = v[k];
+  const s = r.txt; regua.font = letraDe(r, r.tam); const w = Math.ceil(Math.max(40, ...marcas(r.caixa === 'A' ? s.toUpperCase() : s).t.split('\n').map(x => largura(regua, x, espaco(r, r.tam))))) + 2;
+  if (r.cola && v) {
+    const vao = r.tam * (r.vao ?? 58) / 100, b = mede(r).h + vao; FOLGA.set(v, r.cola === 'cima' ? [b, 0] : [0, b]); const c = mede(v);
+    r.w = w; r.x = v.x + (v.w - w) * lado(r); r.y = r.cola === 'cima' ? c.topo - b : c.topo + c.ls.length * c.tam * c.ent + vao;
+  } else { const m = (r.x + r.w / 2) / LARG; r.x += (r.w - w) * (m < .34 ? 0 : m > .66 ? 1 : .5); r.w = w; } // solta: num canto cresce para dentro da tela
+  return t;
+}
+// telas de antes guardavam a referência dentro do versículo
+function separaRef(t) {
+  let ja = t.itens.some(i => i.eRef);
+  t.itens = t.itens.flatMap(i => {
+    if (i.ref == null) return [i]; const { ref, corRef, ...v } = i; if (!ref.trim()) return [v];
+    const tam = Math.min(44, mede(v).tam * .62), r = REF(ref, { tam }); v.verso = 1; v.de = ref;
+    if (ja) { poeNoLugar({ itens: [v, r] }); v.h -= (FOLGA.get(v) || [0, 0])[1]; FOLGA.delete(v); delete v.verso; delete r.eRef; delete r.cola; } ja = true; return [v, r];
+  }); return t;
+}
+// telas antigas não têm difusão própria: continuam iguais, com ela presa à força da sombra
+const difusao = i => i.dif ?? (i.sombra || 0) * .16 / .6;
 function texto(g, i, z) {
-  const c = mede(i), al = i.ali === 'left' ? 0 : i.ali === 'right' ? 1 : .5; let y = c.topo; g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
+  const c = mede(i), al = lado(i); let y = c.topo; g.textBaseline = 'middle'; g.textAlign = 'left'; g.lineJoin = 'round';
   const risca = (s, x, y, corT) => {
-    const som = () => { g.shadowColor = `rgba(0,0,0,${Math.min(1, (i.sombra || 0) / 60)})`; g.shadowBlur = (i.sombra || 0) * .16 * z; g.shadowOffsetY = (i.sombra || 0) * .06 * z; }; som();
+    const som = () => { g.shadowColor = `rgba(0,0,0,${Math.min(1, (i.sombra || 0) / 60)})`; g.shadowBlur = (i.sombra ? difusao(i) * .6 : 0) * z; g.shadowOffsetY = (i.sombra || 0) * .06 * z; }; som();
     if (i.contorno) { g.lineWidth = i.contorno * 2; g.strokeStyle = '#000'; g.strokeText(s, x, y); g.shadowColor = 'transparent'; }
     g.fillStyle = corT; g.fillText(s, x, y); g.shadowColor = 'transparent';
   };
@@ -49,11 +74,11 @@ function texto(g, i, z) {
       a = b; }
     y += c.tam * c.ent;
   }
-  if (i.ref) { g.font = letraDe({ ...i, neg: 0 }, c.r); g.globalAlpha *= .9; risca(i.ref, i.x + (i.w - g.measureText(i.ref).width) * al, y + c.r * 1.2, cor(i.cor)); }
 }
 function cobre(g, m, W) { const z = Math.max(W / m.naturalWidth, ALTU / m.naturalHeight), w = m.naturalWidth * z, h = m.naturalHeight * z; g.drawImage(m, (W - w) / 2, (ALTU - h) / 2, w, h); }
 // W maior que 1920 só estica o fundo (iPhone deitado é mais comprido que a TV)
 function desenha(cv, tela, im, { px = cv.clientWidth * Math.min(3, devicePixelRatio || 1), W = LARG, semFundo, oculta } = {}) {
+  poeNoLugar(tela);
   const z = Math.max(1, Math.round(px)) / W; cv.width = Math.round(W * z); cv.height = Math.round(ALTU * z); const g = cv.getContext('2d'); g.scale(z, z); g.imageSmoothingQuality = 'high';
   if (!semFundo) {
     const f = tela.fundo; g.fillStyle = cor(f.c1);

@@ -63,12 +63,13 @@ const fazCopia = tenta(async () => {
 const num = (v, a, b, p) => Number.isFinite(+v) && v !== null ? prende(+v, a, b) : p, corOu = (c, p) => /^#[0-9a-f]{6}$/i.test(c) ? c : p;
 function arruma(t, ids) {
   const f = (t && t.fundo) || {}, img = ids.get(f.img) || '';
-  return { id: novoId(), fundo: { tipo: f.tipo === 'img' && img ? 'img' : f.tipo === 'grad' ? 'grad' : 'cor', c1: corOu(f.c1, '#000000'), c2: corOu(f.c2, '#000000'), img, escuro: num(f.escuro, 0, 90, 0) }, itens: (Array.isArray(t && t.itens) ? t.itens : []).filter(Boolean).map(i => {
+  return separaRef({ id: novoId(), fundo: { tipo: f.tipo === 'img' && img ? 'img' : f.tipo === 'grad' ? 'grad' : 'cor', c1: corOu(f.c1, '#000000'), c2: corOu(f.c2, '#000000'), img, escuro: num(f.escuro, 0, 90, 0) }, itens: (Array.isArray(t && t.itens) ? t.itens : []).filter(Boolean).map(i => {
     const o = { t: i.t, x: num(i.x, -6000, 6000, 0), y: num(i.y, -6000, 6000, 0), w: num(i.w, 40, 6000, 800), opa: num(i.opa, 5, 100, 100) };
     if (i.t === 'img') return ids.has(i.img) ? { ...o, img: ids.get(i.img), h: num(i.h, 1, 20000, 450) } : null; if (i.t !== 'txt') return null;
-    Object.assign(o, { txt: String(i.txt ?? '').slice(0, 3000), tam: num(i.tam, 18, 700, 80), fonte: String(i.fonte || 'Georgia').slice(0, 60), cor: corOu(i.cor, '#ffffff'), dest: corOu(i.dest, '#ffd27a'), ali: ['left', 'center', 'right'].includes(i.ali) ? i.ali : 'center', neg: i.neg ? 1 : 0, ita: i.ita ? 1 : 0, caixa: i.caixa === 'A' ? 'A' : 'n', linhas: num(i.linhas, 80, 200, 125), letras: num(i.letras, -10, 60, 0), sombra: num(i.sombra, 0, 100, 0), contorno: num(i.contorno, 0, 12, 0) });
-    if (i.ref) o.ref = String(i.ref).slice(0, 80); if (i.verso) o.verso = 1; if (i.auto) { o.auto = 1; o.h = num(i.h, 100, 1400, 920); } return o;
-  }).filter(Boolean) };
+    Object.assign(o, { txt: String(i.txt ?? '').slice(0, 3000), tam: num(i.tam, 18, 700, 80), fonte: String(i.fonte || 'Georgia').slice(0, 60), cor: corOu(i.cor, '#ffffff'), dest: corOu(i.dest, '#ffd27a'), ali: ['left', 'center', 'right'].includes(i.ali) ? i.ali : 'center', neg: i.neg ? 1 : 0, ita: i.ita ? 1 : 0, caixa: i.caixa === 'A' ? 'A' : 'n', linhas: num(i.linhas, 80, 200, 125), letras: num(i.letras, -10, 60, 0), sombra: num(i.sombra, 0, 100, 0), dif: i.dif == null ? undefined : num(i.dif, 0, 100, 0), contorno: num(i.contorno, 0, 12, 0) });
+    if (i.ref) o.ref = String(i.ref).slice(0, 80); if (i.de) o.de = String(i.de).slice(0, 80); if (i.verso) o.verso = 1;
+    if (i.eRef) { o.eRef = 1; o.cola = ['baixo', 'cima'].includes(i.cola) ? i.cola : ''; o.vao = num(i.vao, 0, 300, 58); o.meu = {}; for (const k of HERDA) if (i.meu && i.meu[k]) o.meu[k] = 1; } if (i.auto) { o.auto = 1; o.h = num(i.h, 100, 1400, 920); } return o;
+  }).filter(Boolean) });
 }
 const trazCopia = tenta(async () => {
   const f = await escolheArq('.json,application/json'); if (!f) return; let d; try { d = JSON.parse(await f.text()); } catch (e) { } if (!d || d.projecao !== 1 || !Array.isArray(d.aps)) throw Error('Este arquivo não é uma cópia do app'); avisa('Trazendo…');

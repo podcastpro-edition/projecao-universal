@@ -2,22 +2,36 @@
 // Editor de uma tela: arrastar com um dedo, aumentar com dois.
 const E = { ed: null, area: null, sel: -1, aba: 'texto', volta: [], im: new Map() };
 // famílias que vão junto com o app (livres, licença OFL): N usa o negrito verdadeiro
-const NOSSAS = ['Montserrat', 'Montserrat Light', 'Montserrat Medium', 'Montserrat SemiBold', 'Montserrat ExtraBold', 'Montserrat Black', 'Cinzel', 'Cinzel SemiBold', 'Cinzel ExtraBold', 'Cinzel Black', 'Cinzel Decorative', 'Cinzel Decorative Black'];
+const NOSSAS = ['Montserrat', 'Montserrat Light', 'Montserrat Medium', 'Montserrat SemiBold', 'Montserrat ExtraBold', 'Montserrat Black', 'Cinzel', 'Cinzel SemiBold', 'Cinzel ExtraBold', 'Cinzel Black', 'Cinzel Decorative', 'Cinzel Decorative Black', 'Bebas Neue'];
 // letras que vêm no iPhone; a lista só mostra as que o aparelho tem de verdade
 const FONTES = 'Helvetica Neue|Avenir Next|Avenir Next Condensed|Arial|Arial Rounded MT Bold|Verdana|Trebuchet MS|Futura|Gill Sans|Optima|DIN Alternate|DIN Condensed|Galvji|Impact|Georgia|Baskerville|Didot|Bodoni 72|Bodoni 72 Smallcaps|Hoefler Text|Iowan Old Style|Charter|Cochin|Palatino|Times New Roman|Superclarendon|Rockwell|American Typewriter|Courier New|Menlo|Copperplate|Academy Engraved LET|Papyrus|Marker Felt|Chalkboard SE|Chalkduster|Noteworthy|Bradley Hand|SignPainter|Snell Roundhand|Savoye LET|Zapfino|Party LET'.split('|');
 const temFonte = n => ['monospace', 'serif'].some(b => { const m = f => { regua.font = `60px ${f}`; return regua.measureText('Amor gQ& 1234 mundo').width; }; return m(`"${n}", ${b}`) !== m(b); });
-function escolheFonte() {
-  const i = item(); if (!i || i.t !== 'txt') return; const am = esc((i.txt.replace(/\*/g, '').split('\n').find(x => x.trim()) || 'Deus é amor').trim().slice(0, 40)), l = [...new Set([...CONF.fontes, ...NOSSAS, ...FONTES.filter(temFonte)])];
-  janela(`<h2>Fonte</h2><div class="lin" style="margin:0 0 12px"><button onclick="trazFonte()">+ Trazer fonte de um arquivo</button></div><div class="fts">${l.map((n, k) => `<div class="ap"><button class="ft ${n === i.fonte ? 'on' : ''}" data-n="${k}"><span style="font-family:'${n}'">${am}</span><small>${n}</small></button>${k < CONF.fontes.length ? `<button class="mais mal" style="bottom:4px;right:2px" aria-label="Tirar fonte ${n}" onclick="tiraFonte(${k})">✕</button>` : ''}</div>`).join('')}</div>`);
-  document.querySelectorAll('#dlg .ft').forEach(b => b.onclick = () => { fecha(); muda('fonte', l[b.dataset.n], 1); }); const on = document.querySelector('#dlg .ft.on'); if (on) on.scrollIntoView({ block: 'center' });
+// "Montserrat SemiBold" é da família "Montserrat": a lista mostra uma por família e o resto abre em outra caixa
+const familia = n => n.replace(/(?!^)([ _-]+(Hairline|Thin|Extra ?Light|Ultra ?Light|Light|Book|Regular|Roman|Middle|Medium|Semi ?Bold|Demi ?Bold|Demi|Bold|Extra ?Bold|Ultra ?Bold|Black|Heavy|Italic|Oblique|Decorative|Condensed|Semi ?Expanded|Expanded|Smallcaps|Bd|It|Md|Lt|Rg))+$/i, '');
+function escolheFonte(fam) {
+  const i = item(); if (!i || i.t !== 'txt') return; const am = esc((i.txt.replace(/\*/g, '').split('\n').find(x => x.trim()) || 'Deus é amor').trim().slice(0, 40)), l = [...new Set([...CONF.fontes, ...NOSSAS, ...FONTES.filter(temFonte)])], g = new Map();
+  for (const n of l) { const k = familia(n); g.has(k) ? g.get(k).push(n) : g.set(k, [n]); } if (!g.has(fam)) fam = '';
+  const cartao = (n, nome, on, attr, x) => `<div class="ap"><button class="ft ${on ? 'on' : ''}" ${attr}><span style="font-family:'${n}'">${am}</span><small>${nome}${x ? `<b>${x} opções ›</b>` : ''}</small></button>${!x && CONF.fontes.includes(n) ? `<button class="mais mal" style="bottom:4px;right:2px" aria-label="Tirar fonte ${n}" onclick="tiraFonte(${CONF.fontes.indexOf(n)})">✕</button>` : ''}</div>`;
+  const uma = n => cartao(n, n, n === i.fonte, `data-n="${l.indexOf(n)}"`);
+  janela(fam ? `<h2>${fam}</h2><div class="lin" style="margin:0 0 12px"><button onclick="escolheFonte()">‹ Todas as fontes</button></div><div class="fts">${g.get(fam).map(uma).join('')}</div>`
+    : `<h2>Fonte</h2><div class="lin" style="margin:0 0 12px"><button onclick="trazFonte()">+ Trazer fontes de arquivos</button></div><div class="fts">${[...g].map(([k, v]) => v.length < 2 ? uma(v[0]) : cartao(v.includes(i.fonte) ? i.fonte : v.includes(k) ? k : v[0], k, v.includes(i.fonte), `data-g="${k}"`, v.length)).join('')}</div>`);
+  document.querySelectorAll('#dlg .ft').forEach(b => b.onclick = () => { if (b.dataset.g) return escolheFonte(b.dataset.g); fecha(); muda('fonte', l[b.dataset.n], 1); }); const on = document.querySelector('#dlg .ft.on'); if (on) on.scrollIntoView({ block: 'center' });
 }
 async function ligaFonte(n, dados) { const f = new FontFace(n, dados); await f.load(); document.fonts.add(f); return f; }
+// aceita a família inteira de uma vez; o código que alguns sites põem no fim do nome do arquivo sai
+const nomeFonte = f => f.replace(/\.\w+$/, '').replace(/-[A-Z]{2}[0-9a-f]{10,}$/, '').normalize('NFC').replace(/[^\p{L}\p{N}]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 const trazFonte = tenta(async () => {
-  const f = await escolheArq('.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2'); if (!f) return; const n = f.name.replace(/\.\w+$/, '').normalize('NFC').replace(/[^\p{L}\p{N} _-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40), d = await f.arrayBuffer(); if (!n) return avisa('Mude o nome do arquivo e tente de novo', 1); if (NOSSAS.includes(n)) return avisa('Essa fonte já vem no app');
-  try { await ligaFonte(n, d.slice(0)); } catch (e) { throw Error('Este arquivo não é uma fonte que o iPhone abre. Use TTF ou OTF.'); }
-  await grava('conf', 'fonte:' + n, d); if (!CONF.fontes.includes(n)) CONF.fontes.unshift(n); await salvaConf(); if (item() && item().t === 'txt' && S.v === 'arte') { fecha(); muda('fonte', n, 1); } avisa('Fonte guardada: ' + n);
+  const fs = await escolheArq('.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2', 1), ok = []; if (!fs.length) return; let ruins = 0;
+  for (const f of fs) {
+    const n = nomeFonte(f.name), d = await f.arrayBuffer(); if (n && NOSSAS.includes(n)) { if (fs.length === 1) return avisa('Essa fonte já vem no app'); continue; }
+    try { if (!n) throw 0; await ligaFonte(n, d.slice(0)); } catch (e) { ruins++; continue; }
+    await grava('conf', 'fonte:' + n, d); if (!CONF.fontes.includes(n)) CONF.fontes.unshift(n); await salvaConf(); ok.push(n);
+  }
+  if (!ok.length) return ruins ? avisa('Este arquivo não é uma fonte que o iPhone abre. Use TTF ou OTF.', 1) : avisa('Essas fontes já vêm no app');
+  CONF.fontes.sort(); await salvaConf(); if (item() && item().t === 'txt' && S.v === 'arte') { if (ok.length === 1) { fecha(); muda('fonte', ok[0], 1); } else escolheFonte(familia(ok[0])); }
+  avisa(`${ok.length === 1 ? 'Fonte guardada: ' + ok[0] : ok.length + ' fontes guardadas'}${ruins ? `. Não consegui abrir ${ruins}` : ''}`, ruins);
 });
-async function tiraFonte(k) { const n = CONF.fontes[k]; if (await confirma('Tirar fonte', `"${n}" sai deste iPhone. Os textos que usam essa fonte passam para uma letra comum.`, 'Tirar')) { CONF.fontes.splice(k, 1); await salvaConf(); await some('conf', 'fonte:' + n); [...document.fonts].forEach(f => { if (f.family.replace(/["']/g, '') === n) document.fonts.delete(f); }); pintaArte(); painel(); } escolheFonte(); }
+async function tiraFonte(k) { const n = CONF.fontes[k]; if (await confirma('Tirar fonte', `"${n}" sai deste iPhone. Os textos que usam essa fonte passam para uma letra comum.`, 'Tirar')) { CONF.fontes.splice(k, 1); await salvaConf(); await some('conf', 'fonte:' + n); [...document.fonts].forEach(f => { if (f.family.replace(/["']/g, '') === n) document.fonts.delete(f); }); pintaArte(); painel(); } escolheFonte(familia(n)); }
 const CORES = ['#ffffff', '#ffd27a', '#ff7a59', '#7fd8ff', '#12141b'];
 const item = () => tela().itens[E.sel], prende = (v, a, b) => Math.max(a, Math.min(b, v));
 // ---------- imagens e fundos ----------
@@ -74,9 +88,14 @@ let pedeQ = 0;
 async function pintaArte(guias) { const t = tela(), cv = $('ca'); if (!t || !cv) return; if (idsDe(t).some(i => !E.im.has(i))) { const im = await pega(t); if (cv !== $('ca') || t !== tela()) return; E.im = im; } cancelAnimationFrame(pedeQ); pedeQ = requestAnimationFrame(() => { if (cv.isConnected) { desenha(cv, tela(), E.im, { oculta: E.ed }); contorno(guias); poeEd(); } }); }
 function contorno(guias) {
   const s = $('sl'), i = item(), z = $('ca').clientWidth / LARG; document.querySelectorAll('.guia').forEach(g => g.remove());
-  s.hidden = !i; if (!i) return; const c = mede(i); s.style.cssText = `left:${c.x * z}px;top:${c.y * z}px;width:${c.w * z}px;height:${c.h * z}px`; s.classList.toggle('baixa', c.h * z < 70); s.querySelector('.d').hidden = i.t !== 'txt';
-  if (guias) for (const g of guias) { const d = document.createElement('div'); d.className = 'guia ' + g; $('st').append(d); }
+  s.hidden = !i; if (!i) return; const c = mede(i), f = i.eRef ? 7 : 0; s.style.cssText = `left:${c.x * z - f}px;top:${c.y * z - f}px;width:${c.w * z + 2 * f}px;height:${c.h * z + 2 * f}px`; // a caixa da referência é justa: moldura com folga
+  s.classList.toggle('baixa', c.h * z < 70); s.querySelector('.d').hidden = i.t !== 'txt' || !!i.eRef;
+  if (guias) for (const [g, v] of guias) { const d = document.createElement('div'), h = g === 'h'; d.className = 'guia ' + g; d.style[h ? 'top' : 'left'] = `calc(${v / (h ? ALTU : LARG) * 100}% - ${v ? 1 : 0}px)`; $('st').append(d); }
 }
+// encaixa no começo, no meio ou no fim da tela, no que estiver mais perto; fora dessa faixa o item anda livre
+const IMA = 24;
+function encaixa(p, tam, total) { const l = [0, (total - tam) / 2, total - tam].map(v => [Math.abs(p - v), v]).sort((a, b) => a[0] - b[0])[0]; return l[0] < IMA ? l[1] : p; }
+const reguas = (g, p, tam, total) => [[p, 0], [p + tam / 2, total / 2], [p + tam, total]].filter(([a, b]) => Math.abs(a - b) < .5).map(([, v]) => [g, v]);
 function aumenta(i, o, k) { // o = como estava no começo do gesto
   if (i.t === 'txt') { k = prende(k, 24 / o.tam, 700 / o.tam); i.tam = o.tam * k; if (o.auto) i.h = prende(o.h * k, 100, 1400); } else k = prende(k, 40 / o.w, 6000 / o.w);
   i.w = o.w * k; if (i.t === 'img') i.h = o.h * k;
@@ -91,7 +110,7 @@ function gestos(st) {
     if (ps.size > 1) return; const p = pt(e); ps.set(e.pointerId, p); try { st.setPointerCapture(e.pointerId); } catch (x) { }
     if (ps.size === 1) {
       ac = e.target.dataset.a || 'm'; mexeu = false;
-      if (ac === 'm') { const it = tela().itens, dentro = i => { const c = mede(i), f = 30; return p.x > c.x - f && p.x < c.x + c.w + f && p.y > c.y - f && p.y < c.y + c.h + f; }; let n = -1; for (let i = it.length - 1; i >= 0 && n < 0; i--) if (dentro(it[i])) n = i; if (E.sel >= 0 && item() && dentro(item())) n = E.sel; const mudou = n !== E.sel; E.sel = n; if (mudou) { if (n >= 0 && E.aba !== 'camadas') E.aba = it[n].t === 'txt' ? 'texto' : 'foto'; painel(); pintaArte(); } }
+      if (ac === 'm') { const it = tela().itens, dentro = i => { const c = mede(i), f = 30; return p.x > c.x - f && p.x < c.x + c.w + f && p.y > c.y - f && p.y < c.y + c.h + f; }; let n = -1; for (let i = it.length - 1; i >= 0 && n < 0; i--) if (dentro(it[i])) n = i; if (E.sel >= 0 && item() && dentro(item()) && !(n >= 0 && it[n].eRef)) n = E.sel; const mudou = n !== E.sel; E.sel = n; if (mudou) { if (n >= 0 && E.aba !== 'camadas') E.aba = it[n].t === 'txt' ? 'texto' : 'foto'; painel(); pintaArte(); } }
       marcaVolta();
     }
     comeca();
@@ -101,8 +120,10 @@ function gestos(st) {
     if (b) { const k = Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, ini.d), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; aumenta(i, o, k); const f = i.w / o.w; i.x = m.x - (ini.m.x - o.x) * f; i.y = m.y - (ini.m.y - o.y) * f; }
     else {
       const dx = a.x - ini.a.x, dy = a.y - ini.a.y; if (!mexeu && Math.hypot(dx, dy) < 14) return;
-      if (ac === 'q') aumenta(i, o, (o.w + dx) / o.w); else if (ac === 'd') i.w = prende(o.w + dx, 120, 3000);
-      else { i.x = o.x + dx; i.y = o.y + dy; const c = mede(i); if (Math.abs(c.x + c.w / 2 - LARG / 2) < 16) { i.x = LARG / 2 - c.w / 2; guias.push('v'); } if (Math.abs(c.y + c.h / 2 - ALTU / 2) < 16) { i.y = ALTU / 2 - c.h / 2; guias.push('h'); } const c2 = mede(i); i.x = prende(i.x, 60 - c2.w, LARG - 60); i.y = prende(i.y, 60 - c2.h, ALTU - 60); }
+      if (ac === 'q') { let k = (o.w + dx) / o.w; if (Math.abs(o.x + o.w * k - LARG) < IMA) k = (LARG - o.x) / o.w; else if (o.t === 'img' && Math.abs(o.y + o.h * k - ALTU) < IMA) k = (ALTU - o.y) / o.h; aumenta(i, o, k); }
+      else if (ac === 'd') i.w = prende(Math.abs(o.x + o.w + dx - LARG) < IMA ? LARG - o.x : o.w + dx, 120, 3000);
+      else { if (i.eRef) i.cola = ''; i.x = o.x + dx; i.y = o.y + dy; const c = mede(i); const fx = Math.min(60, c.w), fy = Math.min(60, c.h); i.x = prende(encaixa(i.x, c.w, LARG), fx - c.w, LARG - fx); i.y = prende(encaixa(i.y, c.h, ALTU), fy - c.h, ALTU - fy); }
+      const f = mede(i); guias = [...reguas('v', f.x, f.w, LARG), ...reguas('h', f.y, f.h, ALTU)];
     }
     mexeu = true; pintaArte(guias);
   };
@@ -120,7 +141,7 @@ function gestos(st) {
 function escreve(novo) {
   const i = item(); if (!i || i.t !== 'txt') return; if (E.ed) return $('ed').focus(); if (!novo) marcaVolta(); E.ed = i;
   const d = document.createElement('textarea'); d.id = 'ed'; d.maxLength = 3000; d.setAttribute('aria-label', 'Texto na tela'); d.value = i.txt; $('st').append(d); poeEd(); d.focus(); d.setSelectionRange(d.value.length, d.value.length); acoes(); pintaArte();
-  d.oninput = () => { i.txt = d.value; if ($('ct')) $('ct').value = d.value; salva(); poeEd(); pintaArte(); }; d.onblur = fimEscreve; d.onkeydown = e => { if (e.key === 'Escape') d.blur(); };
+  d.oninput = () => { i.txt = d.value; poeNoLugar(tela()); if ($('ct')) $('ct').value = d.value; salva(); poeEd(); pintaArte(); }; d.onblur = fimEscreve; d.onkeydown = e => { if (e.key === 'Escape') d.blur(); };
 }
 // mesma letra e mesmas medidas do desenho, reduzidas juntas: a letra "de verdade" é grande e o iPhone não dá zoom
 function poeEd() {
@@ -134,7 +155,9 @@ function acoes() {
 }
 // Copiar guarda o item inteiro para outra tela e também manda o texto para o iPhone; Colar aceita o que veio de outros apps
 const chaveArea = i => i.t === 'txt' ? i.txt.replace(/\*/g, '') : 'Imagem do app Projeção';
-function copiaItem() { E.area = copia(item()); delete E.area.verso; if (navigator.clipboard) navigator.clipboard.writeText(chaveArea(E.area)).catch(() => { }); avisa('Copiado. Dá para colar em outra tela'); }
+// cópia de versículo ou de referência é um texto comum: só um de cada por tela
+const solto = i => { for (const k of ['verso', 'de', 'eRef', 'cola', 'vao', 'meu']) delete i[k]; return i; };
+function copiaItem() { E.area = copia(item()); solto(E.area); if (navigator.clipboard) navigator.clipboard.writeText(chaveArea(E.area)).catch(() => { }); avisa('Copiado. Dá para colar em outra tela'); }
 const colaItem = tenta(async () => {
   const t = tela(); let s = '', f = null; try { for (const x of await navigator.clipboard.read()) { const k = x.types.find(y => /^image\/(png|jpeg)$/.test(y)); if (k) f = await x.getType(k); else if (x.types.includes('text/plain')) s = await (await x.getType('text/plain')).text(); } } catch (e) { }
   if (tela() !== t || S.v !== 'arte') return; s = s.replace(/\r/g, '').trim();
@@ -158,22 +181,29 @@ const poeLogo = tenta(async novo => { const t = tela(); if (novo) { const f = aw
 const fotoFundo = tenta(async () => { const t = tela(), f = await fundoDeFoto(); if (!f || tela() !== t || S.v !== 'arte') return; marcaVolta(); poeFundo(t, f); salva(); painel(); pintaArte(); });
 const regua1 = (n, id, v, a, b) => `<div class="reg"><label for="${id}">${n}</label><input type="range" id="${id}" min="${a}" max="${b}" value="${Math.round(v)}"></div>`;
 const paleta = (c, chave, nome) => `<div class="cores" role="group" aria-label="${nome}">${CORES.map(x => `<button aria-label="${nome} ${x}" class="${x === c ? 'on' : ''}" style="background:${x}" onclick="muda('${chave}','${x}',1)"></button>`).join('')}<label class="${CORES.includes(c) ? '' : 'on'}" style="background:${CORES.includes(c) ? '#262a37' : cor(c)}">+<input type="color" aria-label="${nome}, outra cor" data-k="${chave}" value="${cor(c)}"></label></div>`;
-function muda(k, v, redesenha) { const alvo = k.startsWith('f.') ? tela().fundo : item(); if (!alvo) return; marcaVolta(); alvo[k.replace('f.', '')] = v; salva(); if (redesenha) painel(); pintaArte(); }
+function muda(k, v, redesenha) { const alvo = k.startsWith('f.') ? tela().fundo : item(); if (!alvo) return; marcaVolta(); alvo[k.replace('f.', '')] = v; if (alvo.eRef && HERDA.includes(k)) { alvo.meu = { ...alvo.meu, [k]: 1 }; if (k === 'cor') alvo.opa = 100; } poeNoLugar(tela()); salva(); if (redesenha) painel(); pintaArte(); }
+const poeRef = () => poeItem(REF(item().de || 'Referência'));
+// nove lugares prontos, com folga da borda para a TV não cortar
+const LUGARES = [['↖', 'Canto de cima, à esquerda'], ['↑', 'Em cima, no centro'], ['↗', 'Canto de cima, à direita'], ['←', 'Lateral esquerda'], ['●', 'Centro da tela'], ['→', 'Lateral direita'], ['↙', 'Canto de baixo, à esquerda'], ['↓', 'Embaixo, no centro'], ['↘', 'Canto de baixo, à direita']];
+const lugar = (i, n) => { const c = mede(i), f = (tam, total, folga, k) => [folga, (total - tam) / 2, total - tam - folga][k]; return { x: f(c.w, LARG, 90, n % 3), y: f(c.h, ALTU, 70, Math.floor(n / 3)) }; };
+function mudaLugar(n) { marcaVolta(); const i = item(); i.cola = ''; Object.assign(i, lugar(i, n)); salva(); painel(); pintaArte(); }
+function vaiRef() { E.sel = tela().itens.findIndex(i => i.eRef); painel(); pintaArte(); $('pn').scrollTop = 0; }
 function painel() {
   const p = $('pn'); if (!p) return; acoes(); const i = item(), f = tela().fundo, y = p.scrollTop; document.querySelectorAll('.fer button').forEach(b => b.classList.toggle('on', b.dataset.k === E.aba)); let h = '';
-  if (E.aba === 'texto') h = i && i.t === 'txt' ? `<div style="margin-top:12px">${campoTexto(i.txt, 3)}</div><div class="lin"><button id="ft" style="flex:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;font-family:'${esc(i.fonte)}'" onclick="escolheFonte()">${esc(i.fonte)} ▾</button><button class="liga ${i.neg ? 'on' : ''}" aria-label="Negrito" onclick="muda('neg',${i.neg ? 0 : 1},1)">N</button><button class="liga ${i.ita ? 'on' : ''}" aria-label="Itálico" onclick="muda('ita',${i.ita ? 0 : 1},1)"><i>I</i></button><button class="liga ${i.caixa === 'A' ? 'on' : ''}" aria-label="Maiúsculas" onclick="muda('caixa','${i.caixa === 'A' ? 'n' : 'A'}',1)">AA</button></div>
-    <div class="lin seg" style="margin-bottom:0">${[['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']].map(([v, n]) => `<button class="${i.ali === v ? 'on' : ''}" onclick="muda('ali','${v}',1)">${n}</button>`).join('')}</div>${regua1('Tamanho', 'r_tam', i.tam, 24, 400)}${paleta(i.cor, 'cor', 'Cor do texto')}<div class="rot"><span>Cor do destaque</span></div>${paleta(i.dest, 'dest', 'Cor do destaque')}${regua1('Entre letras', 'r_letras', i.letras || 0, -10, 60)}${regua1('Entre linhas', 'r_linhas', i.linhas, 80, 200)}${regua1('Sombra', 'r_sombra', i.sombra, 0, 100)}${regua1('Contorno', 'r_contorno', i.contorno, 0, 12)}${i.ref ? `<div class="rot"><span>Referência</span></div><input type="text" id="rf" maxlength="80" aria-label="Referência" value="${esc(i.ref)}">` : ''}<div class="lin"><button onclick="poeItem(T('Novo texto',260,700,1400,100,{ali:'center'}))">+ Outro texto</button><button class="mal" onclick="tiraItem()">Apagar este</button></div>` : '<div class="vazio">Toque em um texto da tela ou em <b>Texto</b>.</div>';
+  const er = i && i.eRef, cola = er && tela().itens.some(x => x.verso) ? i.cola : '';
+  if (E.aba === 'texto') h = i && i.t === 'txt' ? `${i.verso ? `<div class="lin" style="margin:12px 0 0">${tela().itens.some(x => x.eRef) ? '<button onclick="vaiRef()">Editar a referência</button>' : '<button onclick="poeRef()">+ Referência</button>'}</div>` : ''}${er ? `<div class="rot"><span>Junto do versículo</span></div><div class="lin seg" style="margin:0">${[['baixo', 'Embaixo dele'], ['cima', 'Em cima dele']].map(([v, n]) => `<button class="${cola === v ? 'on' : ''}" ${tela().itens.some(x => x.verso) ? '' : 'disabled'} onclick="muda('cola','${v}',1)">${n}</button>`).join('')}</div>${cola ? regua1('Distância', 'r_vao', i.vao ?? 58, 0, 300) : ''}<div class="rot"><span>Ou em outro lugar da tela (também dá para arrastar)</span></div><div class="lugares">${LUGARES.map(([s, n], k) => { const l = lugar(i, k); return `<button class="${!cola && Math.abs(l.x - i.x) < 2 && Math.abs(l.y - i.y) < 2 ? 'on' : ''}" aria-label="${n}" onclick="mudaLugar(${k})">${s}&#xFE0E;</button>`; }).join('')}</div>` : ''}<div style="margin-top:12px">${campoTexto(i.txt, er ? 1 : 3)}</div><div class="lin"><button id="ft" style="flex:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;font-family:'${esc(i.fonte)}'" onclick="escolheFonte()">${esc(i.fonte)} ▾</button><button class="liga ${i.neg ? 'on' : ''}" aria-label="Negrito" onclick="muda('neg',${i.neg ? 0 : 1},1)">N</button><button class="liga ${i.ita ? 'on' : ''}" aria-label="Itálico" onclick="muda('ita',${i.ita ? 0 : 1},1)"><i>I</i></button><button class="liga ${i.caixa === 'A' ? 'on' : ''}" aria-label="Maiúsculas" onclick="muda('caixa','${i.caixa === 'A' ? 'n' : 'A'}',1)">AA</button></div>
+    ${er && !cola ? '' : `<div class="lin seg" style="margin-bottom:0">${[['left', 'Esquerda'], ['center', 'Centro'], ['right', 'Direita']].map(([v, n]) => `<button class="${i.ali === v ? 'on' : ''}" onclick="muda('ali','${v}',1)">${n}</button>`).join('')}</div>`}${regua1('Tamanho', 'r_tam', i.tam, 24, 400)}${paleta(i.cor, 'cor', 'Cor do texto')}<div class="rot"><span>Cor do destaque</span></div>${paleta(i.dest, 'dest', 'Cor do destaque')}${regua1('Entre letras', 'r_letras', i.letras || 0, -10, 60)}${regua1('Entre linhas', 'r_linhas', i.linhas, 80, 200)}${regua1('Sombra', 'r_sombra', i.sombra, 0, 100)}${regua1('Difusão', 'r_dif', difusao(i), 0, 100)}${regua1('Contorno', 'r_contorno', i.contorno, 0, 12)}<div class="lin"><button onclick="poeItem(T('Novo texto',260,700,1400,100,{ali:'center'}))">+ Outro texto</button><button class="mal" onclick="tiraItem()">Apagar este</button></div>` : '<div class="vazio">Toque em um texto da tela ou em <b>Texto</b>.</div>';
   if (E.aba === 'foto') h = (i && i.t === 'img' ? regua1('Tamanho', 'r_w', i.w, 60, 2600) + regua1('Força', 'r_opa', i.opa ?? 100, 5, 100) + '<div class="lin"><button onclick="encheTela()">Encher a tela</button><button class="mal" onclick="tiraItem()">Apagar esta</button></div>' : '') + '<div class="lin"><button onclick="poeFoto()">+ Colocar uma foto</button></div>';
   if (E.aba === 'fundo') h = `<div class="lin seg" style="margin-bottom:4px">${[['cor', 'Uma cor'], ['grad', 'Duas cores'], ['img', 'Foto']].map(([v, n]) => `<button class="${f.tipo === v ? 'on' : ''}" onclick="${v === 'img' ? 'fotoFundo()' : `muda('f.tipo','${v}',1)`}">${n}</button>`).join('')}</div>${f.tipo === 'img' ? '<div class="lin"><button onclick="fotoFundo()">Trocar a foto</button></div>' : `${paleta(f.c1, 'f.c1', 'Cor do fundo')}${f.tipo === 'grad' ? `<div class="rot"><span>Segunda cor</span></div>${paleta(f.c2, 'f.c2', 'Segunda cor')}` : ''}`}${regua1('Escurecer', 'r_escuro', f.escuro, 0, 90)}<div class="rot"><span>Meus fundos e prontos</span></div>${gradeFundos('fundoPronto')}${f.tipo === 'img' ? '' : '<div class="lin"><button onclick="guardaFundo(tela().fundo);painel()">Guardar este fundo</button></div>'}`;
   if (E.aba === 'camadas') h = `<div class="rot"><span>O de cima fica na frente</span></div>${tela().itens.map((x, n) => `<div class="cam"><button class="n ${n === E.sel ? 'on' : ''}" onclick="E.sel=${n};painel();pintaArte()">${x.t === 'txt' ? 'T&nbsp; ' + esc(x.txt.replace(/\*/g, '').slice(0, 40)) : '▣&nbsp; Imagem'}</button><button aria-label="Para frente" ${n === tela().itens.length - 1 ? 'disabled' : ''} onclick="ordemItem(${n},1)">↑</button><button aria-label="Para trás" ${n ? '' : 'disabled'} onclick="ordemItem(${n},-1)">↓</button><button aria-label="Duplicar" onclick="dupItem(${n})">＋</button><button class="mal" aria-label="Apagar" onclick="tiraItem(${n})">✕</button></div>`).reverse().join('') || '<div class="vazio">Só o fundo, por enquanto.</div>'}`;
   p.innerHTML = h; p.scrollTop = y;
   if (E.aba === 'fundo') pintaFundos(p);
-  if ($('ct')) $('ct').oninput = e => muda('txt', e.target.value); if ($('rf')) $('rf').oninput = e => muda('ref', e.target.value || ' ');
-  p.querySelectorAll('input[type=color]').forEach(c => { c.oninput = () => muda(c.dataset.k, c.value); c.onchange = () => muda(c.dataset.k, c.value, 1); });
+  if ($('ct')) $('ct').oninput = e => muda('txt', e.target.value);
+  p.querySelectorAll('input[type=color]').forEach(c => { c.oninput = c.onchange = () => { muda(c.dataset.k, c.value); const l = c.parentElement; l.style.background = c.value; l.parentElement.querySelectorAll('.on').forEach(x => x.classList.remove('on')); l.classList.add('on'); }; }); // sem refazer o painel: isso fecharia a caixa de cor do iPhone
   p.querySelectorAll('input[type=range]').forEach(r => r.oninput = () => { const k = r.id.slice(2), v = +r.value; if (k === 'escuro') return muda('f.escuro', v); if (k !== 'w') return muda(k, v); const x = item(), z = v / x.w, cx = x.x + x.w / 2, cy = x.y + x.h / 2; marcaVolta(); x.w = v; x.h *= z; x.x = cx - x.w / 2; x.y = cy - x.h / 2; salva(); pintaArte(); });
 }
 function fundoPronto(n) { marcaVolta(); poeFundo(tela(), todosFundos()[n].fundo); salva(); painel(); pintaArte(); }
 function tiraItem(n = E.sel) { marcaVolta(); tela().itens.splice(n, 1); E.sel = -1; salva(); painel(); pintaArte(); }
-function dupItem(n) { const i = copia(tela().itens[n]); delete i.verso; i.x += 60; i.y += 60; marcaVolta(); tela().itens.splice(n + 1, 0, i); E.sel = n + 1; salva(); painel(); pintaArte(); }
+function dupItem(n) { const i = solto(copia(tela().itens[n])); i.x += 60; i.y += 60; marcaVolta(); tela().itens.splice(n + 1, 0, i); E.sel = n + 1; salva(); painel(); pintaArte(); }
 function ordemItem(n, d) { const l = tela().itens; marcaVolta(); [l[n], l[n + d]] = [l[n + d], l[n]]; E.sel = n + d; salva(); painel(); pintaArte(); }
 function encheTela() { const i = item(), z = Math.max(LARG / i.w, ALTU / i.h); marcaVolta(); i.w *= z; i.h *= z; i.x = (LARG - i.w) / 2; i.y = (ALTU - i.h) / 2; salva(); painel(); pintaArte(); }

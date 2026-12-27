@@ -59,10 +59,14 @@ const PRONTOS = [['Em branco', { fundo: F('#0a1a38', '#2c5fa8'), itens: [] }],
 ['Frase', { fundo: F('#1c0510', '#7a1a45'), itens: [T('Escreva a frase\n*com destaque*', 160, 340, 1600, 150, { ali: 'center' })] }],
 ['Data e hora', { fundo: F('#2a1030', '#c2571a'), itens: [T('Nome do evento', 140, 250, 1640, 170), T('Quinta-feira, 20h', 140, 700, 1640, 90, { neg: 0 })] }]];
 const comId = t => ({ ...copia(t), id: novoId() });
-const temaDe = id => { const p = CONF.temas.find(x => x.id === id); if (p) return { id, nome: p.nome, tela: p.tela }; const u = CONF.fundos.find(x => x.id === id); if (u) return { id, fundo: u.fundo, est: TEMAS[0].est }; const m = CONF.modelos.find(x => x.id === id); if (m) { const i = m.tela.itens.find(x => x.t === 'txt'); return { id, fundo: m.tela.fundo, est: i ? { fonte: i.fonte, cor: i.cor, dest: i.dest, neg: i.neg, ita: i.ita, sombra: i.sombra, contorno: i.contorno, caixa: i.caixa, letras: i.letras || 0 } : TEMAS[0].est }; } return TEMAS.find(x => x.id === id) || TEMAS[0]; };
+const temaDe = id => { const p = CONF.temas.find(x => x.id === id); if (p) return { id, nome: p.nome, tela: p.tela }; const u = CONF.fundos.find(x => x.id === id); if (u) return { id, fundo: u.fundo, est: TEMAS[0].est }; const m = CONF.modelos.find(x => x.id === id); if (m && m.tela.itens.some(x => x.verso)) return { id, nome: m.nome, tela: m.tela }; if (m) { const i = m.tela.itens.find(x => x.t === 'txt'); return { id, fundo: m.tela.fundo, est: i ? { fonte: i.fonte, cor: i.cor, dest: i.dest, neg: i.neg, ita: i.ita, sombra: i.sombra, dif: i.dif, contorno: i.contorno, caixa: i.caixa, letras: i.letras || 0 } : TEMAS[0].est }; } return TEMAS.find(x => x.id === id) || TEMAS[0]; };
 // tema criado por ele é uma tela inteira: só o texto e a referência mudam, o resto (logo, posição, fonte) fica
-const telaVerso = (txt, ref, tema) => { if (tema.tela) { const t = copia(tema.tela), i = t.itens.find(x => x.verso); if (i) Object.assign(i, { txt, ref }); else t.itens.push({ ...telaVerso(txt, ref, TEMAS[0]).itens[0] }); return t; } return versoSimples(txt, ref, tema); };
-const versoSimples = (txt, ref, tema) => ({ fundo: copia(tema.fundo), itens: [T(txt, 135, 80, 1650, 84, { ali: 'center', linhas: 135, ...tema.est, ref, auto: 1, verso: 1, h: 920 })] });
+const telaVerso = (txt, ref, tema) => {
+  if (!tema.tela) return versoSimples(txt, ref, tema); const t = copia(tema.tela), v = t.itens.find(x => x.verso), r = t.itens.find(x => x.eRef), n = versoSimples(txt, ref, TEMAS[0]).itens;
+  if (v) Object.assign(v, { txt, de: ref }); else t.itens.push(n[0]); if (r) r.txt = ref; else if (!v) t.itens.push(n[1]); return t; // versículo sem referência: ele apagou de propósito
+};
+const REF = (txt, o) => T(txt, 135, 940, 400, 44, { ali: 'center', neg: 0, linhas: 125, opa: 90, eRef: 1, cola: 'baixo', ...o });
+const versoSimples = (txt, ref, tema) => ({ fundo: copia(tema.fundo), itens: [T(txt, 135, 80, 1650, 84, { ali: 'center', linhas: 135, ...tema.est, de: ref, auto: 1, verso: 1, h: 920 }), REF(ref)] });
 
 // ---------- desenho das páginas ----------
 const mini = (i, x = '') => `<canvas class="tl" data-t="${i}" ${x}></canvas>`;
@@ -196,7 +200,7 @@ addEventListener('load', tenta(async () => {
   bd = await abreBD(); CONF = { ...CONF, ...(await le('conf', 'conf')) }; APS = await pedido(bd.transaction('ap').objectStore('ap').getAll());
   for (const n of CONF.fontes) try { await ligaFonte(n, await le('conf', 'fonte:' + n)); } catch (e) { }
   // o desenho mede as letras: espera as nossas, mas não prende o app se a internet estiver ruim na primeira vez
-  const letras = Promise.allSettled([...document.fonts].map(f => f.load())); let tarde = 0; await Promise.race([letras, new Promise(r => setTimeout(() => { tarde = 1; r(); }, 2500))]); letras.then(() => { if (tarde && S.v !== 'verso' && !E.ed && !$('dlg').open) mostra(); }); mostra();
+  const letras = Promise.allSettled([...document.fonts].map(f => f.load())); let tarde = 0; await Promise.race([letras, new Promise(r => setTimeout(() => { tarde = 1; r(); }, 2500))]); [...APS.flatMap(a => a.telas), ...CONF.modelos.map(m => m.tela), ...CONF.temas.map(m => m.tela)].forEach(separaRef); letras.then(() => { if (tarde && S.v !== 'verso' && !E.ed && !$('dlg').open) mostra(); }); mostra();
   // fotos que nenhuma tela usa mais: some só com as de mais de um dia, para não pegar algo em uso
   const usa = new Set([CONF.logo, ...APS.flatMap(a => a.telas.flatMap(idsDe)), ...CONF.modelos.flatMap(m => idsDe(m.tela)), ...CONF.fundos.map(f => f.fundo.img), ...CONF.temas.flatMap(m => idsDe(m.tela))]);
   for (const k of await chaves('img')) if (!usa.has(k) && Date.now() - parseInt(k.slice(0, -5), 36) > 864e5) some('img', k);
