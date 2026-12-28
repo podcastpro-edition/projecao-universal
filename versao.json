@@ -1,6 +1,6 @@
 {
-  "versao": "1.7.0",
-  "notas": "Caixas que ajustam e se escondem em todas as abas, menu no botão direito, temas favoritos e em ordem, tarjas em blocos com NO AR pelo vMix, atalhos do projeto aberto, botões do vMix livres, imagem de base e negrito na Bebas.",
-  "arquivo": "Instalar-Projecao-Universal-1.7.0.exe",
-  "sha256": "3206e147374083c1423b78dea2ab4db05e82e3e7f985a6f94e6e0ed57d20dbff"
+  "versao": "1.7.1",
+  "notas": "Botões Desfazer e Refazer em todas as abas (Ctrl+Z e Ctrl+Y). Telão e teleprompter não brigam mais com o vMix: nas entradas Web Browser do vMix, troque 8099 por 8095 no endereço.",
+  "arquivo": "Instalar-Projecao-Universal-1.7.1.exe",
+  "sha256": "7ba90e2533f87c5e3a302f56d595e31b09c2ed3c20b750899ef26f47998ba7bd"
 }
