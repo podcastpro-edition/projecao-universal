@@ -1,6 +1,6 @@
 {
-  "versao": "1.6.0",
-  "notas": "Tema com imagens PNG; arraste texto, referência, imagens e margens na prévia; posição na Bíblia.",
-  "arquivo": "Instalar-Projecao-Universal-1.6.0.exe",
-  "sha256": "5b5709e301fdbce4844e0c27bb6f1154fced7f93decc3fc631cb68109ba24fd6"
+  "versao": "1.7.0",
+  "notas": "Caixas que ajustam e se escondem em todas as abas, menu no botão direito, temas favoritos e em ordem, tarjas em blocos com NO AR pelo vMix, atalhos do projeto aberto, botões do vMix livres, imagem de base e negrito na Bebas.",
+  "arquivo": "Instalar-Projecao-Universal-1.7.0.exe",
+  "sha256": "3206e147374083c1423b78dea2ab4db05e82e3e7f985a6f94e6e0ed57d20dbff"
 }
