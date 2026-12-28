@@ -1,6 +1,6 @@
 {
-  "versao": "1.5.1",
-  "notas": "A janela se rearruma quando fica estreita, com letras e botões maiores.",
-  "arquivo": "Instalar-Projecao-Universal-1.5.1.exe",
-  "sha256": "50c3894e8f5acdfe69e2036457930678bebc291ebe2369516eb9b63dc6db06b1"
+  "versao": "1.6.0",
+  "notas": "Tema com imagens PNG; arraste texto, referência, imagens e margens na prévia; posição na Bíblia.",
+  "arquivo": "Instalar-Projecao-Universal-1.6.0.exe",
+  "sha256": "5b5709e301fdbce4844e0c27bb6f1154fced7f93decc3fc631cb68109ba24fd6"
 }
